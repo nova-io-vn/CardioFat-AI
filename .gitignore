@@ -1,0 +1,150 @@
+
+# ==========================================
+# CardioFat AI - .gitignore
+# ==========================================
+
+# ---------- Environment & Secrets ----------
+.env
+.env.*
+!.env.example
+!.env.template
+*.pem
+*.key
+secrets/
+credentials/
+
+# ---------- Python ----------
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.eggs/
+wheels/
+pip-wheel-metadata/
+
+# ---------- Virtual Environments ----------
+.venv/
+venv/
+env/
+ENV/
+.python-version
+
+# ---------- Jupyter ----------
+.ipynb_checkpoints/
+.ipython/
+profile_default/
+
+# ---------- IDE & Editors ----------
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# ---------- Logs ----------
+*.log
+logs/
+log/
+
+# ---------- Medical Data: DO NOT COMMIT ----------
+# Raw patient data and DICOM
+data/**
+datasets/**
+dicom/
+DICOM/
+Dicom-Originals/
+raw_data/
+patient_data/
+clinical_data/
+
+# Preserve directory placeholders and documentation
+!data/.gitkeep
+!data/README.md
+!datasets/.gitkeep
+!datasets/README.md
+
+# Medical image files
+*.dcm
+*.dicom
+*.ima
+*.nii
+*.nii.gz
+*.mha
+*.mhd
+*.nrrd
+*.vti
+*.vtk
+
+# ---------- Ground Truth & Annotations ----------
+ground_truth/
+GroundTruth/
+annotations/
+masks/
+labels/
+
+# ---------- Generated Images & Results ----------
+outputs/
+output/
+results/
+predictions/
+visualizations/
+exports/
+temp/
+tmp/
+
+# ---------- AI Models & Checkpoints ----------
+checkpoints/
+weights/
+pretrained_weights/
+*.pth
+*.pt
+*.ckpt
+*.onnx
+*.h5
+*.hdf5
+*.safetensors
+*.engine
+
+# ---------- ML Experiment Tracking ----------
+mlruns/
+wandb/
+.tensorboard/
+runs/
+lightning_logs/
+ray_results/
+
+# ---------- Cache ----------
+.cache/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# ---------- Database ----------
+*.db
+*.sqlite
+*.sqlite3
+
+# ---------- Temporary & Backup ----------
+*.tmp
+*.temp
+*.bak
+*.old
+*.orig
+*.backup
+
+# ---------- OS ----------
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Desktop.ini

@@ -1,0 +1,692 @@
+# DATASET DOCUMENTATION — CardioFat AI
+
+**Document path:** `docs/data/DATASET_DOCUMENTATION.md`  
+**Project:** CardioFat AI  
+**Document type:** Dataset Documentation  
+**Status:** Draft — Dataset inspection and verification required  
+**Version:** 1.0
+
+---
+
+## 1. Purpose
+
+This document describes the datasets used by CardioFat AI, their sources, directory structures, file formats, metadata, annotation conventions, quality-control procedures, and usage restrictions.
+
+The objectives are to:
+
+1. Maintain a traceable record of every dataset.
+2. Understand the relationship between original CT images and segmentation annotations.
+3. Verify whether image and mask files can be used for quantitative analysis.
+4. Prevent incorrect Ground Truth interpretation.
+5. Support reproducible training, validation, and testing.
+6. Protect patient privacy and comply with dataset licenses.
+
+This document is a living record. Update it whenever a new dataset is added, inspected, transformed, or approved for model development.
+
+**Important:** A folder name or file extension does not establish the clinical meaning, image intensity scale, annotation convention, or physical geometry of a file.
+
+---
+
+## 2. Dataset Inventory
+
+CardioFat AI currently has the following reported data sources and data groups.
+
+| Dataset ID | Dataset name | Data type | Current status |
+|---|---|---|---|
+| `DATASET_INTERNAL_001` | Internal CT collection | DICOM CT | Reported available; requires inventory |
+| `DATASET_PUBLIC_001` | Visual Lab Cardiac Fat Database | Public research dataset | Downloaded; requires verification |
+| `DATASET_UNLABELED_001` | Unlabelled CT collection | CT images without verified annotations | Reported available; requires inventory |
+
+The project currently has approximately 20 patient datasets and one additional unlabelled dataset, according to the project inventory reported by the user. These counts must be confirmed by inspecting the actual files.
+
+Do not interpret the approximate number of patients as the number of independent CT series or usable annotated cases.
+
+---
+
+## 3. Dataset Sources
+
+### 3.1 Visual Lab Cardiac Fat Database
+
+**Source:** Visual Lab — Cardiac Fat Database  
+**URL:** https://visual.ic.uff.br/en/cardio/ctfat/
+
+| Field | Value |
+|---|---|
+| `dataset_id` | `DATASET_PUBLIC_001` |
+| `dataset_name` | Visual Lab Cardiac Fat Database |
+| `source_type` | Public research dataset |
+| `modality` | CT — must be verified per series |
+| `intended_task` | Cardiac fat analysis |
+| `download_status` | Reported downloaded |
+| `license_status` | Requires verification |
+| `annotation_protocol_status` | Requires verification |
+| `dicom_correspondence_status` | Requires verification |
+
+#### Required investigation
+
+Before using this dataset:
+
+1. Read the official dataset description.
+2. Identify the intended anatomical target.
+3. Determine whether the annotations represent EAT, another fat compartment, or multiple classes.
+4. Determine how annotation files correspond to original DICOM images.
+5. Inspect file dimensions and pixel values.
+6. Check whether annotations are binary or multi-class.
+7. Verify whether image files preserve original CT intensities.
+8. Read the license and permitted research or redistribution conditions.
+
+Do not assume that every annotation included in this dataset is directly suitable as EAT Ground Truth for CardioFat AI.
+
+### 3.2 Internal CT collection
+
+**Dataset ID:** `DATASET_INTERNAL_001`
+
+This dataset must be documented separately from public datasets.
+
+Required information:
+
+- Data owner or authorized source.
+- Data access authorization.
+- Imaging protocol.
+- Contrast status.
+- DICOM series characteristics.
+- Patient and study counts.
+- Annotation availability.
+- De-identification status.
+- Restrictions on processing, storage, and export.
+
+Do not upload internal clinical data to public repositories or external AI services without explicit authorization.
+
+### 3.3 Unlabelled CT collection
+
+**Dataset ID:** `DATASET_UNLABELED_001`
+
+This collection may be useful for:
+
+- Testing DICOM ingestion.
+- Testing image geometry reconstruction.
+- Evaluating application performance.
+- Testing visualization.
+- Developing a manual annotation workflow.
+- Exploring inference behavior after a model is available.
+
+It must not be used as Ground Truth for supervised evaluation unless validated annotations are created.
+
+---
+
+## 4. Reported Directory Structure
+
+The following directory names have been reported for the downloaded Visual Lab dataset:
+
+```text
+VisualLab_CardiacFat/
+├── Dicom-Originals/
+├── FatImages/
+├── GroundTruth-CombinedRange/
+├── GroundTruth-HigherRange/
+└── GroundTruth-FatRange/
+```
+
+This structure is a reported inventory, not a verified interpretation of the contents.
+
+### 4.1 Directory inspection table
+
+| Directory | Reported content | What must be verified |
+|---|---|---|
+| `Dicom-Originals/` | Original DICOM images | Series count, metadata, geometry, HU conversion |
+| `FatImages/` | Fat-related image files | Format, intensity scale, image transformation, slice correspondence |
+| `GroundTruth-CombinedRange/` | Ground Truth-labelled files | Label semantics, class values, annotation protocol |
+| `GroundTruth-HigherRange/` | Ground Truth-labelled files | Meaning of higher range and relationship to other annotations |
+| `GroundTruth-FatRange/` | Ground Truth-labelled files | Meaning of fat range and relationship to other annotations |
+
+**Do not assume:**
+
+- `FatImages` contains original CT pixel data.
+- The three Ground Truth folders contain interchangeable masks.
+- `HigherRange`, `FatRange`, and `CombinedRange` correspond to specific HU intervals.
+- Files with matching names necessarily represent matching DICOM slices.
+- A visually plausible mask is clinically correct.
+
+### 4.2 Required file inventory
+
+Create an inventory for every directory.
+
+Recommended fields:
+
+| Field | Description |
+|---|---|
+| `dataset_id` | Dataset identifier |
+| `relative_path` | Relative file path |
+| `file_name` | File name |
+| `file_extension` | File extension |
+| `file_size_bytes` | File size |
+| `sha256` | File checksum |
+| `image_width` | Width, if applicable |
+| `image_height` | Height, if applicable |
+| `image_depth` | Depth, if applicable |
+| `pixel_type` | Data type |
+| `unique_values` | Unique mask values, when applicable |
+| `metadata_available` | Whether metadata exists |
+| `inspection_status` | Inspection state |
+
+The inventory must not contain patient-identifying information.
+
+---
+
+## 5. Data Format Classification
+
+Every file must be classified according to its actual format and content.
+
+### 5.1 DICOM
+
+DICOM files are the authoritative source for original CT pixel data and physical image geometry when the series is complete and valid.
+
+Inspect:
+
+- Pixel data.
+- Rows and columns.
+- Pixel spacing.
+- Image position.
+- Image orientation.
+- Slice ordering.
+- Rescale slope.
+- Rescale intercept.
+- Bits stored.
+- Transfer syntax.
+- Study and series identifiers.
+
+A DICOM series must be reconstructed using spatial metadata rather than relying only on file-name ordering.
+
+### 5.2 PNG and BMP
+
+PNG and BMP files may represent:
+
+- Original or transformed image slices.
+- Binary segmentation masks.
+- Multi-class segmentation masks.
+- Color-coded annotations.
+- Screenshots or visual exports.
+- Cropped, resized, or windowed images.
+
+Their format alone does not establish their clinical or quantitative validity.
+
+Before using these files:
+
+1. Inspect dimensions.
+2. Inspect pixel data type.
+3. Inspect unique pixel values.
+4. Inspect color channels and palettes.
+5. Check whether values are binary, categorical, or continuous.
+6. Compare image dimensions with original DICOM.
+7. Determine whether cropping or resizing has occurred.
+8. Establish slice correspondence.
+9. Verify any transformation needed to align them with DICOM.
+
+**Critical:** A windowed or colorized PNG/BMP image cannot be treated as original CT HU data without a documented and validated conversion.
+
+### 5.3 NIfTI, NRRD, and DICOM SEG
+
+If these formats are found, inspect:
+
+- Dimensions.
+- Affine or spatial transform.
+- Origin.
+- Direction.
+- Voxel spacing.
+- Label values.
+- Segment metadata.
+- Source image references.
+
+Do not assume that masks and source images share the same coordinate space merely because they have similar dimensions.
+
+---
+
+## 6. Dataset-to-DICOM Correspondence
+
+The relationship between annotations and source CT images is a critical validation requirement.
+
+Each annotation must be mapped to:
+
+1. A patient or pseudonymous subject.
+2. A study.
+3. A series.
+4. A slice or 3D volume.
+5. A physical coordinate system.
+6. A documented label mapping.
+
+### 6.1 Correspondence record
+
+Recommended structure:
+
+```json
+{
+  "correspondence_id": "CORR_0001",
+  "dataset_id": "DATASET_PUBLIC_001",
+  "patient_id": "PATIENT_0001",
+  "series_id": "SERIES_0001",
+  "source_image_path": "Dicom-Originals/example.dcm",
+  "annotation_path": "GroundTruth-FatRange/example.png",
+  "correspondence_method": "PENDING_VERIFICATION",
+  "dimension_match": null,
+  "physical_alignment_verified": false,
+  "label_mapping_verified": false,
+  "status": "PENDING"
+}
+```
+
+Example paths are placeholders, not verified dataset files.
+
+### 6.2 Validation methods
+
+Potential correspondence evidence includes:
+
+- Official dataset mapping documentation.
+- DICOM SOP Instance UID references.
+- Slice position and orientation.
+- Explicit index mapping from the dataset creator.
+- Validated image-to-mask registration.
+
+Matching file names or matching dimensions alone are insufficient evidence of physical alignment.
+
+### 6.3 Correspondence statuses
+
+```text
+PENDING
+VERIFIED
+PARTIALLY_VERIFIED
+REJECTED
+```
+
+A mask with unresolved correspondence must not be used as verified Ground Truth.
+
+---
+
+## 7. Annotation Documentation
+
+Every annotation source must have a separate annotation record.
+
+### 7.1 Required annotation metadata
+
+| Field | Description |
+|---|---|
+| `annotation_id` | Unique annotation identifier |
+| `dataset_id` | Source dataset |
+| `annotation_source` | Human annotator, algorithm, or dataset provider |
+| `annotation_type` | Binary, multi-class, contour, or other |
+| `target_structure` | Intended anatomical structure |
+| `label_values` | Actual pixel or voxel values |
+| `label_names` | Verified semantic mapping |
+| `annotation_protocol` | Reference protocol or documentation |
+| `review_status` | Verification state |
+| `mapping_status` | Image-mask mapping status |
+
+### 7.2 Annotation verification checklist
+
+- [ ] Original annotation documentation has been reviewed.
+- [ ] Actual pixel values have been inspected.
+- [ ] Label values have been mapped to semantic structures.
+- [ ] Target anatomy has been confirmed.
+- [ ] Annotation resolution has been checked.
+- [ ] Correspondence to source DICOM has been established.
+- [ ] Physical alignment has been checked.
+- [ ] Any known limitations have been documented.
+
+### 7.3 Annotation status
+
+```text
+NOT_INSPECTED
+INSPECTED
+MAPPING_VERIFIED
+SEMANTICS_VERIFIED
+CLINICALLY_REVIEWED
+APPROVED_FOR_EVALUATION
+REJECTED
+```
+
+Only data meeting the required criteria may be approved for evaluation.
+
+---
+
+## 8. Dataset Quality Assessment
+
+Each dataset must be assessed before it is used for model development.
+
+### 8.1 Image quality checks
+
+| Check | Purpose |
+|---|---|
+| File integrity | Detect corrupted or unreadable files |
+| DICOM metadata | Confirm required imaging metadata |
+| Series consistency | Ensure slices belong to one series |
+| Geometry consistency | Confirm valid physical coordinates |
+| HU conversion | Confirm intensity conversion |
+| Slice completeness | Detect missing or duplicate slices |
+| Image resolution | Record dimensions and spacing |
+| Contrast status | Identify imaging protocol when possible |
+
+### 8.2 Annotation quality checks
+
+| Check | Purpose |
+|---|---|
+| Label consistency | Detect unexpected label values |
+| Mask completeness | Identify missing annotation slices |
+| Image-mask alignment | Confirm spatial correspondence |
+| Anatomical plausibility | Identify potential annotation problems |
+| Inter-annotator agreement | Measure agreement when multiple annotations exist |
+| Annotation protocol | Confirm target definition |
+
+### 8.3 Quality status
+
+Assign one of the following statuses:
+
+```text
+NOT_ASSESSED
+PASS
+PASS_WITH_LIMITATIONS
+FAIL
+PENDING_REVIEW
+```
+
+A dataset that fails a critical image geometry or Ground Truth validation requirement must not be included in the validated benchmark.
+
+---
+
+## 9. Dataset Splitting and Leakage Prevention
+
+### 9.1 Split levels
+
+Use patient-level splitting.
+
+```text
+TRAIN
+VALIDATION
+TEST
+```
+
+All slices, series, and derived files belonging to the same patient must remain in the same split.
+
+### 9.2 Split record
+
+| Field | Description |
+|---|---|
+| `patient_id` | Pseudonymous patient ID |
+| `dataset_id` | Dataset identifier |
+| `split` | TRAIN, VALIDATION, or TEST |
+| `split_version` | Split version |
+| `split_date` | Split creation date |
+| `split_method` | Splitting method |
+| `seed` | Random seed, if applicable |
+
+### 9.3 Leakage prevention
+
+The project must prevent:
+
+- Slices from the same patient appearing in different splits.
+- Duplicate scans appearing across splits.
+- Derived images from the same original study crossing splits.
+- Test data being used for training or hyperparameter tuning.
+- Test Ground Truth being used to manually optimize predictions.
+
+Maintain a versioned split manifest and verify patient-level uniqueness programmatically.
+
+---
+
+## 10. Recommended Dataset Directory Organization
+
+Keep original data separate from derived artifacts.
+
+```text
+data/
+├── raw/
+│   ├── internal/
+│   └── visual_lab/
+│       ├── Dicom-Originals/
+│       ├── FatImages/
+│       ├── GroundTruth-CombinedRange/
+│       ├── GroundTruth-HigherRange/
+│       └── GroundTruth-FatRange/
+│
+├── inventory/
+│   ├── dataset_inventory.csv
+│   ├── file_inventory.csv
+│   ├── dicom_metadata.csv
+│   └── correspondence_manifest.csv
+│
+├── interim/
+│   ├── converted_volumes/
+│   └── aligned_annotations/
+│
+├── processed/
+│   ├── images/
+│   ├── masks/
+│   └── manifests/
+│
+├── splits/
+│   ├── train.csv
+│   ├── validation.csv
+│   └── test.csv
+│
+└── predictions/
+    ├── model_version/
+    └── experiment_id/
+```
+
+This is a proposed organization. Do not move or rename existing original data without explicit approval.
+
+### 10.1 Directory rules
+
+- `raw/`: Original source data; read-only during processing.
+- `inventory/`: Metadata and inventory files.
+- `interim/`: Temporary derived data.
+- `processed/`: Validated and standardized inputs.
+- `splits/`: Versioned patient-level split manifests.
+- `predictions/`: Model outputs and experiment artifacts.
+
+Add patient data directories to `.gitignore`.
+
+---
+
+## 11. Dataset Manifest
+
+Maintain a machine-readable dataset manifest.
+
+Example:
+
+```json
+{
+  "dataset_id": "DATASET_PUBLIC_001",
+  "dataset_name": "Visual Lab Cardiac Fat Database",
+  "version": "1.0",
+  "source_url": "https://visual.ic.uff.br/en/cardio/ctfat/",
+  "download_date": null,
+  "license": "PENDING_VERIFICATION",
+  "patient_count": null,
+  "study_count": null,
+  "series_count": null,
+  "image_count": null,
+  "annotation_count": null,
+  "modality": "CT",
+  "annotation_semantics": "UNKNOWN",
+  "image_mask_correspondence": "PENDING",
+  "quality_status": "NOT_ASSESSED",
+  "approved_for_training": false,
+  "approved_for_evaluation": false
+}
+```
+
+All counts and status fields must be populated from verified inspection results.
+
+---
+
+## 12. Dataset Inspection Workflow
+
+Follow this sequence when inspecting a new dataset.
+
+### Step 1 — Register the dataset
+
+- Assign a dataset ID.
+- Record the source.
+- Record download or acquisition information.
+- Check license and access authorization.
+
+### Step 2 — Inventory files
+
+- Enumerate files.
+- Record extensions and sizes.
+- Calculate checksums.
+- Count files by type.
+- Identify unreadable or unexpected files.
+
+### Step 3 — Inspect DICOM
+
+- Read metadata.
+- Group images by study and series.
+- Check dimensions.
+- Verify HU conversion.
+- Reconstruct physical geometry.
+- Check missing or duplicate slices.
+
+### Step 4 — Inspect annotations
+
+- Identify file formats.
+- Inspect pixel values and dimensions.
+- Determine label structure.
+- Review source documentation.
+- Identify the target anatomical structure.
+
+### Step 5 — Establish correspondence
+
+- Map each annotation to the correct image.
+- Verify spatial alignment.
+- Document transformations.
+- Reject uncertain mappings.
+
+### Step 6 — Quality assessment
+
+- Run image quality checks.
+- Run mask quality checks.
+- Record limitations.
+- Assign quality status.
+
+### Step 7 — Approve usage
+
+Determine whether the dataset is approved for:
+
+- Application testing.
+- Preprocessing development.
+- Model training.
+- Validation.
+- Final benchmark evaluation.
+
+Approval for one purpose does not automatically mean approval for all purposes.
+
+---
+
+## 13. Dataset Usage Matrix
+
+| Dataset status | Application testing | Training | Validation | Final testing |
+|---|---:|---:|---:|---:|
+| Raw DICOM, no labels | Yes | No supervised training | No supervised evaluation | No supervised evaluation |
+| Unverified masks | Limited technical testing | No | No | No |
+| Verified image-mask correspondence, unverified semantics | Technical testing only | No | No | No |
+| Verified labels and geometry | Yes | Yes, subject to split | Yes, subject to split | Yes, subject to split |
+| Clinically reviewed reference labels | Yes | Subject to study design | Yes | Preferred reference where available |
+
+The table describes general eligibility, not automatic approval. License, access permissions, and the approved study design must also be satisfied.
+
+---
+
+## 14. Known Limitations and Risks
+
+Potential dataset limitations include:
+
+1. Small number of independent patients.
+2. Different CT acquisition protocols.
+3. Contrast and non-contrast imaging differences.
+4. Variable slice thickness and spacing.
+5. Different reconstruction kernels.
+6. Annotation inconsistency.
+7. Incomplete image-mask correspondence.
+8. Unknown HU range or anatomical ROI definition.
+9. Differences between public research data and intended deployment data.
+10. Limited external validation.
+
+These are risks to investigate, not confirmed defects of the current dataset.
+
+The project must report actual limitations discovered during inspection.
+
+---
+
+## 15. Dataset Inspection Log
+
+Use the following table to record completed inspection activities.
+
+| Date | Dataset ID | Activity | Files or cases inspected | Findings | Status | Reviewer |
+|---|---|---|---|---|---|---|
+| TBD | DATASET_PUBLIC_001 | Initial inventory | TBD | Pending | PENDING | TBD |
+| TBD | DATASET_INTERNAL_001 | DICOM inspection | TBD | Pending | PENDING | TBD |
+| TBD | DATASET_UNLABELED_001 | DICOM inspection | TBD | Pending | PENDING | TBD |
+
+Do not replace `TBD` or `Pending` with invented inspection results.
+
+---
+
+## 16. Open Questions
+
+| ID | Question | Required evidence | Status |
+|---|---|---|---|
+| DS-01 | What is the exact number of independent patients? | File inventory and patient mapping | OPEN |
+| DS-02 | How many CT series are available? | DICOM series inventory | OPEN |
+| DS-03 | What is the meaning of each Ground Truth directory? | Original dataset documentation | OPEN |
+| DS-04 | Are annotation files binary or multi-class? | Pixel-value inspection | OPEN |
+| DS-05 | Are annotations mapped to DICOM slices? | Source references or verified mapping | OPEN |
+| DS-06 | Are FatImages original HU images or transformed visual images? | Pixel-level comparison | OPEN |
+| DS-07 | What are the image acquisition protocols? | DICOM metadata | OPEN |
+| DS-08 | What is the dataset license? | Official license terms | OPEN |
+| DS-09 | Are internal CT data authorized for research use? | Data governance approval | OPEN |
+| DS-10 | Which cases are eligible for training and evaluation? | Quality assessment and split manifest | OPEN |
+
+---
+
+## 17. Implementation Requirements for Codex
+
+When implementing dataset ingestion and inspection:
+
+1. Read this document and `DATA_DICTIONARY.md` first.
+2. Never modify original data.
+3. Generate file inventories and checksums.
+4. Inspect DICOM metadata without exposing patient identifiers.
+5. Reconstruct CT volumes using verified physical geometry.
+6. Check whether HU conversion has already been applied by the library.
+7. Inspect masks using actual pixel values, not folder names.
+8. Preserve image-mask provenance.
+9. Keep uncertain label mappings explicitly marked as unknown.
+10. Separate raw, interim, processed, and prediction data.
+11. Create reproducible dataset manifests.
+12. Enforce patient-level splitting.
+13. Do not approve unverified data for supervised evaluation.
+14. Add tests for DICOM loading, image geometry, mask alignment, and file integrity.
+15. Report what has actually been inspected, what passed, and what remains unresolved.
+
+Codex must not invent patient counts, label meanings, annotation protocols, or dataset quality results.
+
+---
+
+## 18. Document Status
+
+| Area | Status |
+|---|---|
+| Dataset source inventory | Partially documented |
+| Public dataset source | Identified |
+| Internal dataset source | Reported; details pending |
+| Directory structure | Reported; contents pending inspection |
+| DICOM metadata | Pending inspection |
+| Annotation semantics | Pending verification |
+| Image-mask correspondence | Pending verification |
+| Dataset license | Pending verification |
+| Quality assessment | Pending |
+| Patient-level split | Pending |
+| Training approval | Not yet approved |
+| Final evaluation approval | Not yet approved |
+
+**Final principle:** A dataset is not ready for model training or evaluation simply because it contains CT images and files named Ground Truth. CardioFat AI must establish data provenance, annotation semantics, image-mask correspondence, physical geometry, and permitted usage before treating any annotation as a valid reference standard.
