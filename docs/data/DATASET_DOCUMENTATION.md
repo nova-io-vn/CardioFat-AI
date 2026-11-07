@@ -25,6 +25,21 @@ This document is a living record. Update it whenever a new dataset is added, ins
 
 **Important:** A folder name or file extension does not establish the clinical meaning, image intensity scale, annotation convention, or physical geometry of a file.
 
+## Phase 1 DICOM tooling status (2026-11-07)
+
+The repository now contains a read-only DICOM discovery and loading API in
+`cardiofat.dicom`. It groups readable files by Study/Series Instance UID,
+extracts technical metadata without PatientName/PatientID fields, validates
+single-frame CT metadata, applies per-instance rescale parameters to decoded
+stored pixels, and preserves regular LPS geometry in a SimpleITK image.
+Automated verification uses synthetic DICOM fixtures only.
+
+No real dataset file was inspected by the Phase 1 implementation task. The
+existing dataset inventory, annotation semantics, DICOM-to-BMP correspondence,
+license, case counts, and real-series HU/geometry remain pending verification.
+The loader does not support Enhanced/multi-frame CT, color images, irregular
+slice spacing, or a single-slice volume without explicit inter-slice spacing.
+
 ---
 
 ## 2. Dataset Inventory
@@ -614,6 +629,30 @@ Potential dataset limitations include:
 These are risks to investigate, not confirmed defects of the current dataset.
 
 The project must report actual limitations discovered during inspection.
+
+### 14.1 Phase 2 local inspection findings (2026-11-07)
+
+The verified local root is `datasets/`. The read-only inventory found:
+
+| Category | Files | Bytes | Verified encoding/inspection |
+|---|---:|---:|---|
+| `Dicom-Originals` | 878 | 467,710,266 | All headers readable; all pixel payloads decoded; all report Modality CT and dimensions 512×512 |
+| `FatImages` | 926 | 243,743,572 | All readable BMP; 512×512, grayscale `L`, 8-bit |
+| `GroundTruth-CombinedRange` | 849 | 667,726,614 | All readable BMP; 512×512, RGB, 24-bit |
+| `GroundTruth-HigherRange` | 849 | 667,726,614 | All readable BMP; 512×512, RGB, 24-bit |
+| `GroundTruth-FatRange` | 844 | 663,795,872 | All readable BMP; 512×512, RGB, 24-bit |
+
+No unexpected extensions, empty subdirectories, corrupted DICOM pixel payloads, or corrupted BMP files were observed. All DICOM files had Rescale Slope 1 and Rescale Intercept −1024; this establishes metadata availability, not an independent clinical validation of converted HU values. One orientation was observed. Among instances grouped into valid-UID series, physical slice spacing was approximately 3 mm; nine groups containing 380 instances passed Phase 1 series geometry validation.
+
+**Critical UID finding:** 498 of 878 DICOM instances had one or more syntactically invalid required Study/Series/SOP UIDs (1,494 invalid UID fields in total). These files remained readable and pixel-decodable but were excluded from valid series grouping. Therefore the nine UID-valid groups are not a complete series inventory and must not be interpreted as the total number of studies or patients.
+
+Non-empty PatientName, PatientID, and PatientBirthDate tags were present in all 878 DICOM files. No values were written to reports. Treat the source as directly identifying and keep it access-controlled.
+
+Exact SHA-256 comparison of the 3,468 BMP files found 39 duplicate copies in 39 digest groups: 38 groups spanned `GroundTruth-CombinedRange` and `GroundTruth-HigherRange`, and one repeated within `GroundTruth-FatRange`. Duplicate files were reported only; none were removed or changed.
+
+No unique exact filename-stem match was found between DICOM files and any BMP category. All categories have 512×512 images, but shared dimensions do not establish correspondence. DICOM/BMP slice mapping remains `UNKNOWN`.
+
+These findings describe file encoding and technical metadata only. They do not verify dataset provenance, license, patient count, cardiac suitability, HU correctness, annotation meaning, or clinical validity. See `reports/phase2/` for the detailed aggregated reports.
 
 ---
 

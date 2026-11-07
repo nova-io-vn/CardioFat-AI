@@ -261,3 +261,46 @@ With a small dataset, results are exploratory. External validation is needed bef
 5. 3D Slicer documentation: https://slicer.readthedocs.io/
 6. MONAI documentation: https://docs.monai.io/
 7. nnU-Net repository: https://github.com/MIC-DKFZ/nnUNet
+
+## Phase 4 implementation status (2026-11-07)
+
+Phase 4 adds a local-only FastAPI backend, a same-origin browser client, and a
+Tkinter desktop client. Both clients use the same API and backend processing
+services. They support synthetic-tested DICOM import and axial viewing, HU
+probe, manual ROI editing, experimental baseline review/editing, revision
+history, workflow review actions, and a geometry-preserving mask export.
+
+Run the backend from the repository root with the existing environment:
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
+```
+
+Then open `http://127.0.0.1:8000/` (API documentation:
+`http://127.0.0.1:8000/api/docs`). Run the desktop client with:
+
+```powershell
+.\.venv\Scripts\python.exe -m clients.desktop.app
+```
+
+The desktop client can start the same local backend. `CARDIOFAT_STORAGE_DIR`
+can point to a local storage location outside the repository; derived HU
+volumes, masks, SQLite metadata and exports are stored there. Bind the
+unauthenticated development API to loopback only.
+
+### Verified dataset status
+
+The folder descriptions and annotation-color notes above are historical
+dataset-source descriptions, **not verification of the local BMP labels or
+their correspondence to DICOM**. Phase 2 inspection found no unique
+filename-stem correspondence and could not establish the semantics of
+`GroundTruth-CombinedRange`, `GroundTruth-HigherRange`, or
+`GroundTruth-FatRange`. Treat all three as `UNKNOWN — NEEDS VERIFICATION`;
+they are not eligible as training labels or independent evaluation references
+until their source, semantics, geometry, and alignment are verified.
+
+Phase 4 has only been tested using synthetic data. It has not been checked on
+real DICOM in this phase, reviewed by a clinician, or clinically validated.
+The workflow's `ACCEPT` action means acceptance for workflow use only; expert
+verification remains `UNVERIFIED` and clinical status remains
+`NOT_VALIDATED`. The prototype does not support DICOM SEG export.

@@ -5,6 +5,35 @@
 **Version:** 1.0  
 **Status:** Proposed Data Flow Specification
 
+## Phase 1 implementation status (2026-11-07)
+
+The DICOM foundation is implemented in `cardiofat.dicom` and covered by
+synthetic DICOM tests. The implemented import path is:
+
+1. `discover_series` reads headers without pixel data and groups instances by
+   Study and Series Instance UID. Non-DICOM files are counted and skipped;
+   duplicate SOP Instance UIDs are reported and duplicate instances excluded.
+2. `extract_metadata` returns technical fields with `VALID`, `MISSING`,
+   `INVALID`, or `UNSUPPORTED` status. Patient-identifying fields are not part
+   of the result.
+3. `validate_series` checks modality, identifiers, dimensions, in-plane
+   spacing, orientation, positions, pixel representation, multi-frame support,
+   and rescale metadata. Findings are structured as INFO, WARNING, or ERROR;
+   no automatic correction is performed.
+4. `load_series` uses pydicom-decoded stored pixel values, orders slices by
+   physical position projected on the DICOM plane normal, applies each slice's
+   Rescale Slope and Intercept once, then constructs a SimpleITK image in LPS
+   coordinates. The SimpleITK x/y axes follow DICOM column/row spacing and
+   direction conventions.
+5. Irregular spacing and duplicate positions prevent uniform 3D reconstruction.
+   A single slice without explicit inter-slice spacing is not assigned a
+   fabricated z spacing. `voxel_volume_mm3` rejects incomplete or invalid
+   spacing.
+
+This implementation supports single-frame, monochrome CT series with regular
+slice spacing. It has only been verified against synthetic fixtures; it does
+not establish the validity or properties of any real project dataset.
+
 ---
 
 ## 1. Purpose

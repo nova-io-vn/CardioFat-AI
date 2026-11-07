@@ -121,6 +121,16 @@ GroundTruth-FatRange/
 
 Their exact meanings are currently unverified.
 
+### 4.0 Phase 2 observed file characteristics (2026-11-07)
+
+Read-only inspection found all files in the three reported categories to be readable 512×512 BMP images stored in RGB 24-bit mode. Most files have many distinct RGB colors per image; 38 files in each category were grayscale RGB, while the remaining files were classified as multicolor RGB by channel comparison. These observations describe encoding only. They do **not** establish binary/multiclass label semantics, identify EAT pixels, or show that the images are manual masks rather than processed CT/display images.
+
+SHA-256 inspection found 38 byte-identical duplicate groups across `GroundTruth-CombinedRange` and `GroundTruth-HigherRange`, plus one repeated-content group within `GroundTruth-FatRange`. This is evidence of file-content duplication only; it does not establish why the categories overlap or whether their intended targets differ.
+
+No unique exact filename-stem matches were found between the BMP categories and `Dicom-Originals`. Dimensions happen to match at 512×512, which is insufficient to verify image identity or physical slice alignment. DICOM/BMP correspondence remains `UNKNOWN`.
+
+Accordingly, all three categories remain `UNKNOWN` for label semantics and `UNVERIFIED — NOT APPROVED AS GROUND TRUTH`. Training and independent evaluation remain not approved pending source annotation documentation, provenance, label mapping, and verified physical alignment.
+
 ### 4.1 Verification requirements
 
 For each directory:

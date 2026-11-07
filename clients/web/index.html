@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>CardioFat AI — Local Review</title>
+  <link rel="stylesheet" href="/assets/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <div><strong>CardioFat AI</strong><span class="subtle">Local imaging review</span></div>
+    <div class="status"><span id="apiDot" class="dot"></span><span id="apiStatus">Connecting…</span></div>
+  </header>
+  <main class="layout">
+    <aside class="sidebar">
+      <section class="panel">
+        <h2>Import DICOM</h2>
+        <p>Files are processed locally. Patient tags are not shown in the client.</p>
+        <input id="dicomFiles" class="visually-hidden" type="file" multiple accept=".dcm,.dicom,application/dicom">
+        <label for="dicomFiles" class="file-picker">Choose DICOM files</label>
+        <div id="fileCount" class="metadata">No files selected</div>
+        <button id="importButton" class="primary">Import selected files</button>
+      </section>
+      <section class="panel">
+        <h2>Studies and series</h2>
+        <button id="refreshButton">Refresh list</button>
+        <div id="studyList" class="study-list"></div>
+      </section>
+      <section class="panel" id="seriesPanel" hidden>
+        <h2 id="seriesTitle">Series</h2>
+        <div id="geometryInfo" class="metadata"></div>
+        <label>Slice <span id="sliceLabel">0</span>
+          <input id="sliceSlider" type="range" min="0" max="0" value="0">
+        </label>
+        <label>ROI draft <select id="roiSelect"><option value="">Select ROI</option></select></label>
+        <label>Baseline mask <select id="segSelect"><option value="">Select baseline</option></select></label>
+      </section>
+    </aside>
+    <section class="workspace">
+      <div class="toolbar">
+        <label>Tool
+          <select id="toolSelect">
+            <option value="pan">Pan</option><option value="brush">Brush</option>
+            <option value="erase">Eraser</option><option value="polygon">Polygon add</option>
+            <option value="polygon_erase">Polygon remove</option>
+            <option value="probe">HU probe</option>
+          </select>
+        </label>
+        <label>Target
+          <select id="editTarget"><option value="roi">Manual ROI</option><option value="segmentation">Baseline mask</option></select>
+        </label>
+        <label>Brush <input id="brushSize" type="number" min="1" max="80" value="5"></label>
+        <label>Opacity <input id="opacity" type="range" min="0" max="100" value="45"></label>
+        <label>Zoom <input id="zoom" type="range" min="50" max="300" value="100"></label>
+        <button id="undoButton">Undo</button><button id="redoButton">Redo</button><button id="clearEditButton">Clear edit</button>
+        <button id="saveMaskButton" class="primary">Save revision</button>
+      </div>
+      <div class="toolbar secondary">
+        <label>Window level <input id="windowLevel" type="number" value="-500"></label>
+        <label>Window width <input id="windowWidth" type="number" min="1" value="1500"></label>
+        <button id="applyWindow">Apply W/L</button>
+        <button id="resetView">Reset view</button>
+        <label><input id="showROI" type="checkbox" checked> ROI overlay</label>
+        <label><input id="showSeg" type="checkbox" checked> Baseline overlay</label>
+        <button id="newROIButton">New ROI draft</button>
+      </div>
+      <div class="viewer-shell" id="viewerShell">
+        <canvas id="viewer" width="512" height="512" aria-label="Axial CT viewer"></canvas>
+        <div id="emptyState">Import or select a DICOM series to begin.</div>
+      </div>
+      <div class="readout"><span id="probeReadout">HU probe: move over CT and click</span><span id="geometryStatus">No series loaded</span></div>
+      <section class="review-panel">
+        <div class="baseline-form">
+          <h2>Experimental baseline</h2>
+          <label>Lower HU <input id="lowerHU" type="number" step="any" placeholder="required"></label>
+          <label>Upper HU <input id="upperHU" type="number" step="any" placeholder="required"></label>
+          <label>Postprocessing <select id="postprocessing"><option>none</option><option>opening</option><option>closing</option><option>largest_component</option></select></label>
+          <button id="runBaseline" class="primary">Run baseline</button>
+          <span class="experimental">EXPERIMENTAL • not clinically validated</span>
+          <div id="segSummary"></div>
+        </div>
+        <div class="actions">
+          <h2>Human review</h2>
+          <p>Accept is workflow approval only. It does not verify an anatomical protocol or create Ground Truth.</p>
+          <div class="button-row">
+            <button data-review="SAVE_DRAFT">Save draft</button>
+            <button data-review="BEGIN_REVIEW">Begin review</button>
+            <button data-review="ACCEPT" class="primary">Accept for workflow</button>
+            <button data-review="REQUEST_REVISION">Request revision</button>
+            <button data-review="REJECT" class="danger">Reject</button>
+          </div>
+          <div id="reviewState" class="metadata">Expert status: UNVERIFIED • Clinical status: NOT_VALIDATED</div>
+          <h3>Review history</h3><ol id="historyList"></ol>
+          <button id="exportButton">Export selected mask + manifest</button>
+        </div>
+      </section>
+      <div id="toast" role="status" aria-live="polite"></div>
+    </section>
+  </main>
+  <script src="/assets/app.js" defer></script>
+</body>
+</html>

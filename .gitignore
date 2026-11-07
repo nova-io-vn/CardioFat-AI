@@ -64,6 +64,13 @@ raw_data/
 patient_data/
 clinical_data/
 
+# The application package uses a lowercase `cardiofat/dicom` code path.
+# Windows ignore matching is case-insensitive, so unignore this source package.
+!cardiofat/dicom/
+!cardiofat/dicom/**
+cardiofat/dicom/**/__pycache__/
+cardiofat/dicom/**/*.py[cod]
+
 # Preserve directory placeholders and documentation
 !data/.gitkeep
 !data/README.md
