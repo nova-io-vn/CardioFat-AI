@@ -36,6 +36,27 @@ not establish the validity or properties of any real project dataset.
 
 ---
 
+## Phase 5.4A implementation status (2026-11-07)
+
+A framework-neutral AI inference foundation is implemented in `cardiofat.inference`.
+It accepts a scalar 3D SimpleITK image only when the caller confirms Phase 1 HU
+status `RESCALE_APPLIED_ONCE_BY_PHASE1`; inference preprocessing never applies
+DICOM rescale a second time. Optional intensity transforms, patch shape, overlap,
+and edge padding are recorded. Model outputs are validated class-score arrays,
+converted to the declared target label, and returned on the exact source grid.
+Physical volume uses `measure_mask_volume` from Phase 3.
+
+The API persists background inference jobs and generated masks in local derived
+storage. The Web client can list available models, start a job, show job status,
+display an AI mask overlay, show volume/model metadata, and export the result.
+The local model registry is empty unless explicitly injected/configured. No EAT
+model, checkpoint, model source/license, validated label protocol, or clinical
+performance is supplied by this implementation. Mock adapters are used only in
+synthetic tests. All AI outputs remain `PENDING_REVIEW` and `NOT_VALIDATED`.
+CUDA execution and viewer interaction have not been verified in this environment.
+
+---
+
 ## 1. Purpose
 
 Tài liệu mô tả luồng dữ liệu (Data Flow) của CardioFat AI, từ đầu vào DICOM đến kết quả phân đoạn và định lượng EAT.

@@ -17,10 +17,16 @@
       <section class="panel">
         <h2>Import DICOM</h2>
         <p>Files are processed locally. Patient tags are not shown in the client.</p>
-        <input id="dicomFiles" class="visually-hidden" type="file" multiple accept=".dcm,.dicom,application/dicom">
-        <label for="dicomFiles" class="file-picker">Choose DICOM files</label>
+        <input id="dicomFiles" class="visually-hidden" type="file" multiple webkitdirectory directory>
+        <label for="dicomFiles" class="file-picker">Choose CT folder</label>
+        <input id="dicomFileFallback" class="visually-hidden" type="file" multiple>
+        <div id="dropZone" class="drop-zone" tabindex="0">Drop a DICOM folder here, or choose files
+          <button id="chooseFilesButton" type="button">Choose files</button>
+        </div>
         <div id="fileCount" class="metadata">No files selected</div>
-        <button id="importButton" class="primary">Import selected files</button>
+        <progress id="uploadProgress" max="100" value="0" hidden></progress>
+        <div id="importStatus" class="metadata" aria-live="polite"></div>
+        <button id="importButton" class="primary" disabled>Import folder</button>
       </section>
       <section class="panel">
         <h2>Studies and series</h2>
@@ -52,7 +58,9 @@
         </label>
         <label>Brush <input id="brushSize" type="number" min="1" max="80" value="5"></label>
         <label>Opacity <input id="opacity" type="range" min="0" max="100" value="45"></label>
-        <label>Zoom <input id="zoom" type="range" min="50" max="300" value="100"></label>
+        <label>Zoom <input id="zoom" type="range" min="50" max="500" value="100"></label>
+        <span id="zoomLabel" class="metadata">100%</span>
+        <button id="zoomIn">Zoom +</button><button id="zoomOut">Zoom −</button>
         <button id="undoButton">Undo</button><button id="redoButton">Redo</button><button id="clearEditButton">Clear edit</button>
         <button id="saveMaskButton" class="primary">Save revision</button>
       </div>
@@ -60,12 +68,24 @@
         <label>Window level <input id="windowLevel" type="number" value="-500"></label>
         <label>Window width <input id="windowWidth" type="number" min="1" value="1500"></label>
         <button id="applyWindow">Apply W/L</button>
+        <button id="resetWL">Reset W/L</button>
         <button id="resetView">Reset view</button>
         <label><input id="showROI" type="checkbox" checked> ROI overlay</label>
         <label><input id="showSeg" type="checkbox" checked> Baseline overlay</label>
         <button id="newROIButton">New ROI draft</button>
       </div>
-      <div class="viewer-shell" id="viewerShell">
+      <div class="toolbar secondary ai-toolbar">
+        <label>AI model <select id="aiModelSelect"><option value="">No registered model</option></select></label>
+        <label>Device <select id="aiDevice"><option value="cpu">CPU</option><option value="cuda">CUDA</option></select></label>
+        <button id="runAIButton" class="primary" disabled>Run AI segmentation</button>
+        <progress id="aiProgress" max="100" hidden></progress>
+        <label><input id="showAI" type="checkbox" checked> AI mask overlay</label>
+        <label>AI result <select id="aiResultSelect"><option value="">No AI result</option></select></label>
+        <button id="exportAIButton" disabled>Export AI result</button>
+        <span id="aiStatus" class="experimental">No model weights registered</span>
+        <span id="aiSummary" class="metadata">AI outputs remain experimental and require human review.</span>
+      </div>
+      <div class="viewer-shell" id="viewerShell" tabindex="0" aria-label="CT viewport; wheel changes slice, Ctrl-wheel zooms">
         <canvas id="viewer" width="512" height="512" aria-label="Axial CT viewer"></canvas>
         <div id="emptyState">Import or select a DICOM series to begin.</div>
       </div>

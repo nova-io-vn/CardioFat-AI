@@ -15,7 +15,7 @@ from .geometry import slice_normal, sort_positions
 from .hu_conversion import HUConversionError, apply_rescale
 from .metadata import FieldStatus, extract_metadata
 from .series_discovery import DicomSeries
-from .validation import IssueLevel, validate_series
+from .validation import IssueLevel, ValidationResult, validate_series
 
 
 class DicomLoadError(ValueError):
@@ -32,11 +32,16 @@ class DicomVolume:
     rescale_applied: bool = True
 
 
-def load_series(series: DicomSeries, *, spacing_tolerance_mm: float = 0.05) -> DicomVolume:
+def load_series(
+    series: DicomSeries,
+    *,
+    spacing_tolerance_mm: float = 0.05,
+    validation_result: ValidationResult | None = None,
+) -> DicomVolume:
     """Load a validated single-frame series, sorting by physical position."""
     if not np.isfinite(spacing_tolerance_mm) or spacing_tolerance_mm <= 0:
         raise ValueError("spacing_tolerance_mm must be finite and positive")
-    validation = validate_series(series, spacing_tolerance_mm=spacing_tolerance_mm)
+    validation = validation_result or validate_series(series, spacing_tolerance_mm=spacing_tolerance_mm)
     errors = [issue for issue in validation.issues if issue.level is IssueLevel.ERROR]
     if errors:
         codes = ", ".join(sorted({issue.code for issue in errors}))

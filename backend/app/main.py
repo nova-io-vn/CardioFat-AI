@@ -16,8 +16,12 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
+from cardiofat.inference.registry import ModelRegistry
+
+from .inference_manager import InferenceJobManager
 from .repository import Repository
 from .schemas import (
+    AIInferenceCreate,
     ExportCreate,
     HUThresholdRequest,
     MaskRevisionRequest,
@@ -40,6 +44,7 @@ from .services import (
     make_mask_png,
     read_mask_slice,
     run_baseline,
+    start_ai_inference,
     update_roi,
     update_segmentation,
     windowed_slice_png,
@@ -51,7 +56,8 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def create_app(storage_root: str | Path | None = None, *, max_upload_bytes: int = MAX_UPLOAD_BYTES,
-               max_upload_files: int = MAX_UPLOAD_FILES) -> FastAPI:
+               max_upload_files: int = MAX_UPLOAD_FILES,
+               model_registry: ModelRegistry | None = None) -> FastAPI:
     """Build an API app; tests can inject an isolated temporary storage root."""
     app = FastAPI(
         title="CardioFat AI Local API",
@@ -65,6 +71,8 @@ def create_app(storage_root: str | Path | None = None, *, max_upload_bytes: int 
     app.state.repository = Repository(storage_root or STORAGE_DIR)
     app.state.max_upload_bytes = max_upload_bytes
     app.state.max_upload_files = max_upload_files
+    app.state.inference_manager = InferenceJobManager(app.state.repository, model_registry)
+    app.router.add_event_handler("shutdown", app.state.inference_manager.shutdown)
 
     @app.middleware("http")
     async def request_id_middleware(request: Request, call_next):
@@ -185,6 +193,32 @@ def create_app(storage_root: str | Path | None = None, *, max_upload_bytes: int 
         records = request.app.state.repository.list_rois(series_id)
         return {"items": [{key: value for key, value in record.items() if key != "mask_file"}
                            for record in records]}
+
+    @app.get("/api/v1/models", tags=["inference"])
+    def list_models(request: Request):
+        return {"items": request.app.state.inference_manager.list_models()}
+
+    @app.get("/api/v1/series/{series_id}/ai-inferences", tags=["inference"])
+    def list_ai_inferences(series_id: str, request: Request):
+        get_series(request.app.state.repository, series_id)
+        return {"items": request.app.state.inference_manager.list_for_series(series_id)}
+
+    @app.post("/api/v1/series/{series_id}/ai-inferences", status_code=202, tags=["inference"])
+    def create_ai_inference(series_id: str, body: AIInferenceCreate, request: Request):
+        return start_ai_inference(request.app.state.repository, request.app.state.inference_manager,
+                                  series_id, body.model_id, body.device, body.parameters)
+
+    @app.get("/api/v1/ai-inferences/{inference_id}", tags=["inference"])
+    def ai_inference(inference_id: str, request: Request):
+        record = request.app.state.inference_manager.get(inference_id)
+        if not record:
+            raise ServiceError(404, "AI inference not found")
+        return record
+
+    @app.get("/api/v1/ai-inferences/{inference_id}/mask.png", tags=["inference"])
+    def ai_inference_mask(inference_id: str, request: Request, slice_index: int):
+        return Response(make_mask_png(request.app.state.repository, "ai_inference", inference_id,
+                                      slice_index), media_type="image/png")
 
     @app.get("/api/v1/series/{series_id}/segmentations", tags=["segmentation"])
     def list_series_segmentations(series_id: str, request: Request):

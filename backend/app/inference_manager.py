@@ -1,0 +1,116 @@
+﻿"""Background inference jobs that keep CT API and viewer requests responsive."""
+
+from __future__ import annotations
+
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict
+
+from cardiofat.inference.models import ModelMetadata
+from cardiofat.inference.pipeline import InferenceRequest, run_inference
+from cardiofat.inference.registry import ModelRegistry, ModelRegistryError
+
+from .repository import Repository
+from .services import ServiceError
+
+
+class InferenceJobManager:
+    """Submit immutable AI runs and persist their status/results in local storage."""
+
+    def __init__(self, repository: Repository, registry: ModelRegistry | None = None) -> None:
+        self.repository = repository
+        self.registry = registry or ModelRegistry(repository.root / "model-weights")
+        self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="cardiofat-inference")
+
+    def list_models(self) -> list[dict[str, object]]:
+        return [self.public_model(item) for item in self.registry.list_metadata()]
+
+    @staticmethod
+    def public_model(metadata: ModelMetadata) -> dict[str, object]:
+        return {
+            "model_id": metadata.model_id,
+            "name": metadata.name,
+            "version": metadata.version,
+            "architecture": metadata.architecture,
+            "status": metadata.status.value,
+            "output_labels": list(metadata.output_labels),
+            "target_label": metadata.target_label,
+            "source": metadata.source,
+            "license": metadata.license,
+            "supported_devices": list(metadata.supported_devices),
+            "input_requirements": metadata.input_requirements,
+            "preprocessing": metadata.preprocessing,
+            "configuration": metadata.configuration,
+            "clinical_status": "NOT_VALIDATED",
+            "weights_path_exposed": False,
+        }
+
+    def start(
+        self,
+        series_id: str,
+        model_id: str,
+        device: str,
+        request: InferenceRequest,
+    ) -> dict[str, object]:
+        try:
+            metadata = self.registry.get_metadata(model_id)
+        except ModelRegistryError as exc:
+            raise ServiceError(404, "Model is not registered") from exc
+        if metadata.status.value == "DISABLED":
+            raise ServiceError(409, "Model is disabled")
+        if device not in {"cpu", "cuda"} or device not in metadata.supported_devices:
+            raise ServiceError(422, "Requested inference device is unsupported by this model")
+        if self.repository.get_series(series_id) is None:
+            raise ServiceError(404, "CT series not found")
+        config = {
+            "preprocessing": asdict(request.preprocessing),
+            "patch": asdict(request.patch) if request.patch else None,
+            "parameters": dict(request.parameters),
+            "input_is_hu": request.input_is_hu,
+            "hu_status": request.hu_status,
+        }
+        record = self.repository.create_ai_inference(series_id, model_id, device, config)
+        self._pool.submit(self._run, record["id"], series_id, model_id, device, request)
+        return record
+
+    def _run(
+        self,
+        inference_id: str,
+        series_id: str,
+        model_id: str,
+        device: str,
+        request: InferenceRequest,
+    ) -> None:
+        self.repository.update_ai_inference(inference_id, "RUNNING", {})
+        try:
+            series = self.repository.get_series(series_id)
+            if series is None:
+                raise ValueError("Source series is unavailable")
+            image = self.repository.read_image(series["volume_file"])
+            metadata, adapter = self.registry.load(model_id, device)
+            result = run_inference(
+                image, adapter, metadata, request, source_reference=series_id, device=device,
+            )
+            self.repository.update_ai_inference(
+                inference_id, "COMPLETED", result.metadata, result.mask,
+            )
+        except Exception:  # noqa: BLE001 - stored error must never contain paths or tags
+            self.repository.update_ai_inference(inference_id, "FAILED", {
+                "error_code": "INFERENCE_FAILED",
+                "error_message": "Inference failed; details are intentionally sanitized.",
+                "review_status": "PENDING_REVIEW",
+                "expert_status": "UNVERIFIED",
+                "clinical_status": "NOT_VALIDATED",
+            })
+
+    def shutdown(self) -> None:
+        self._pool.shutdown(wait=True, cancel_futures=False)
+
+    def get(self, inference_id: str) -> dict[str, object] | None:
+        record = self.repository.get_ai_inference(inference_id)
+        if not record:
+            return None
+        return {key: value for key, value in record.items() if key != "mask_file"}
+
+    def list_for_series(self, series_id: str) -> list[dict[str, object]]:
+        return [{key: value for key, value in item.items() if key != "mask_file"}
+                for item in self.repository.list_ai_inferences(series_id)]

@@ -224,15 +224,31 @@ class CardioFatDesktop:
         else:
             self.status.set("Web client link is restricted to a loopback backend")
 
+    def import_folder(self) -> None:
+        folder = filedialog.askdirectory(title="Select a DICOM folder")
+        if not folder:
+            return
+        paths = tuple(str(path) for path in Path(folder).rglob("*") if path.is_file())
+        self._import_paths(paths)
+
     def import_files(self) -> None:
         paths = filedialog.askopenfilenames(title="Select DICOM instances",
-                                            filetypes=(("DICOM", "*.dcm *.dicom"), ("All files", "*")))
+                                            filetypes=(("All files", "*"),))
+        self._import_paths(paths)
+
+    def _import_paths(self, paths: tuple[str, ...]) -> None:
         if not paths:
             return
         try:
             data = self._stream_upload(paths)
             result = json.loads(data.decode("utf-8")); self.refresh_studies()
-            messagebox.showinfo("Import complete", f"Imported {len(result['series'])} series.\nIssues: {result['issue_counts']}\nPatient metadata is not displayed.")
+            messagebox.showinfo(
+                "Import complete",
+                f"Received {result['uploaded_file_count']} files; valid {result['valid_file_count']}; "
+                f"rejected {result['rejected_file_count']}.\n"
+                f"Imported {result['valid_series_count']} series.\n"
+                "Patient metadata is not displayed.",
+            )
         except (RuntimeError, OSError, ValueError, KeyError):
             messagebox.showerror("Import failed", "DICOM import failed validation. Review the local API response for a request ID.")
 

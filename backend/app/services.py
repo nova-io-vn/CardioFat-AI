@@ -19,6 +19,10 @@ from PIL import Image
 
 from cardiofat.dicom.loader import DicomLoadError, load_series
 from cardiofat.dicom.series_discovery import discover_series
+from cardiofat.dicom.validation import validate_series
+from cardiofat.inference.pipeline import InferenceRequest
+from cardiofat.inference.preprocessing import PatchConfig, PreprocessingConfig
+from cardiofat.inference.registry import ModelRegistryError
 from cardiofat.roi.mask import create_empty_mask
 from cardiofat.roi.models import ROI, ROISource
 from cardiofat.roi.validation import ROIValidationError, require_valid_roi
@@ -55,10 +59,8 @@ async def import_dicom_uploads(repository: Repository, uploads: list[Any], *,
     with tempfile.TemporaryDirectory(prefix="cardiofat-import-") as temporary:
         staging = Path(temporary)
         for index, item in enumerate(uploads):
-            name = str(getattr(item, "filename", "") or "")
-            suffix = Path(name.replace("\\", "/")).suffix.lower()
-            if suffix not in {"", ".dcm", ".dicom"}:
-                raise ServiceError(415, "Only DICOM files are accepted")
+            # Upload names and extensions are untrusted and are never used for
+            # DICOM classification, paths, grouping, or display.
             destination = staging / f"instance-{index:06d}.dcm"
             with destination.open("wb") as stream:
                 while True:
@@ -70,24 +72,32 @@ async def import_dicom_uploads(repository: Repository, uploads: list[Any], *,
                         raise ServiceError(413, "DICOM upload exceeds the configured size limit")
                     stream.write(chunk)
         discovery = discover_series(staging)
-        if not discovery.series:
-            issues: dict[str, int] = {}
-            for issue in discovery.issues:
-                issues[issue.code] = issues.get(issue.code, 0) + 1
-            raise ServiceError(422, "No series with valid Study/Series/SOP UIDs was found",
-                               {"uploaded_file_count": len(uploads), "issue_counts": issues})
+        issues: dict[str, int] = {}
+        for issue in discovery.issues:
+            issues[issue.code] = issues.get(issue.code, 0) + 1
 
         studies: dict[str, str] = {}
         imported_series: list[dict[str, Any]] = []
-        failed_groups = 0
+        series_results: list[dict[str, Any]] = []
+        valid_file_count = 0
         for group in discovery.series:
             try:
+                validation = validate_series(group)
+                issue_codes = sorted({item.code for item in validation.issues})
+                if not validation.is_valid:
+                    for code in issue_codes:
+                        issues[code] = issues.get(code, 0) + 1
+                    series_results.append({"status": "REJECTED", "instance_count": len(group.files),
+                                           "issue_codes": issue_codes})
+                    continue
                 headers = [read_dicom(path, stop_before_pixels=True) for path in group.files]
                 rows, columns = int(headers[0].Rows), int(headers[0].Columns)
                 if rows * columns * len(headers) > max_volume_voxels:
-                    failed_groups += 1
+                    issues["VOLUME_SIZE_LIMIT"] = issues.get("VOLUME_SIZE_LIMIT", 0) + 1
+                    series_results.append({"status": "REJECTED", "instance_count": len(group.files),
+                                           "issue_codes": ["VOLUME_SIZE_LIMIT"]})
                     continue
-                volume = load_series(group)
+                volume = load_series(group, validation_result=validation)
                 geometry = volume.image
                 study_key = hashlib.sha256(group.study_instance_uid.encode("ascii")).hexdigest()
                 study_id = studies.get(study_key)
@@ -109,27 +119,78 @@ async def import_dicom_uploads(repository: Repository, uploads: list[Any], *,
                 }
                 series_id = repository.add_series(study_id, geometry, metadata)
                 imported_series.append({"id": series_id, "study_id": study_id, **metadata})
-            except (DicomLoadError, OSError, ValueError, AttributeError, IndexError):
-                failed_groups += 1
-
-    issues: dict[str, int] = {}
-    for issue in discovery.issues:
-        issues[issue.code] = issues.get(issue.code, 0) + 1
-    if failed_groups:
-        issues["SERIES_NOT_IMPORTED"] = failed_groups
+                valid_file_count += len(volume.source_files)
+                series_results.append({"status": "VALID", "instance_count": len(volume.source_files),
+                                       "issue_codes": issue_codes, "series_id": series_id})
+            except DicomLoadError as exc:
+                code = ("HU_CONVERSION_METADATA_MISSING"
+                        if "RescaleSlope and RescaleIntercept are required" in str(exc)
+                        else "SERIES_LOAD_FAILED")
+                issues[code] = issues.get(code, 0) + 1
+                series_results.append({"status": "REJECTED", "instance_count": len(group.files),
+                                       "issue_codes": [code]})
+            except (OSError, ValueError, AttributeError, IndexError):
+                issues["SERIES_LOAD_FAILED"] = issues.get("SERIES_LOAD_FAILED", 0) + 1
+                series_results.append({"status": "REJECTED", "instance_count": len(group.files),
+                                       "issue_codes": ["SERIES_LOAD_FAILED"]})
+    rejected_file_count = max(0, len(uploads) - valid_file_count)
     if not imported_series:
-        raise ServiceError(422, "No uploaded series passed DICOM validation and loading")
+        message = ("No valid DICOM series found" if not discovery.series else
+                   "No series passed DICOM geometry and pixel validation")
+        raise ServiceError(422, message,
+                           {"uploaded_file_count": len(uploads), "valid_file_count": 0,
+                            "readable_dicom_file_count": len(uploads) - discovery.non_dicom_files,
+                            "rejected_file_count": len(uploads), "issue_counts": issues,
+                            "series_results": series_results})
     return {
         "studies": [_public_study(repository.get_study(study_id))
                     for study_id in dict.fromkeys(studies.values())],
         "series": imported_series,
         "uploaded_file_count": len(uploads),
+        "readable_dicom_file_count": len(uploads) - discovery.non_dicom_files,
+        "valid_file_count": valid_file_count,
+        "rejected_file_count": rejected_file_count,
+        "valid_series_count": len(imported_series),
+        "series_results": series_results,
         "uploaded_bytes": uploaded_bytes,
         "not_imported_instance_count": sum(issues.get(k, 0) for k in
                                             ("INVALID_INSTANCE_UID", "MISSING_INSTANCE_UID")),
         "issue_counts": issues,
         "warning": "Imported data remain local. The API omits DICOM identifiers and patient tags.",
     }
+
+
+def start_ai_inference(repository: Repository, manager: Any, series_id: str,
+                       model_id: str, device: str, parameters: dict[str, Any]) -> dict[str, Any]:
+    """Create a background model job using only validated, already-rescaled HU."""
+    series = repository.get_series(series_id)
+    if not series:
+        raise ServiceError(404, "CT series not found")
+    try:
+        model = manager.registry.get_metadata(model_id)
+        preprocessing = PreprocessingConfig(**model.preprocessing)
+        patch_data = model.input_requirements.get("patch")
+        patch = None
+        if patch_data is not None:
+            patch = PatchConfig(
+                tuple(int(value) for value in patch_data["size_zyx"]),
+                tuple(int(value) for value in patch_data.get("overlap_zyx", (0, 0, 0))),
+            )
+    except ModelRegistryError as exc:
+        raise ServiceError(404, "Model is unavailable in the local registry") from exc
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ServiceError(422, "Registered model input configuration is invalid") from exc
+    hu_status = str(series.get("hu_status", ""))
+    if hu_status != "RESCALE_APPLIED_ONCE_BY_PHASE1":
+        raise ServiceError(409, "AI inference requires a validated Phase 1 HU volume")
+    request = InferenceRequest(
+        input_is_hu=True,
+        hu_status=hu_status,
+        preprocessing=preprocessing,
+        patch=patch,
+        parameters=parameters,
+    )
+    return manager.start(series_id, model_id, device, request)
 
 
 def list_studies(repository: Repository) -> list[dict[str, Any]]:
@@ -336,11 +397,21 @@ def make_mask_png(repository: Repository, object_type: str, object_id: str,
                   z_index: int, *, revision: int | None = None, color: str = "red") -> bytes:
     if object_type == "roi":
         record = repository.get_roi(object_id, revision=revision)
-    else:
+    elif object_type == "segmentation":
         record = repository.get_segmentation(object_id, revision=revision)
-    if not record:
+    else:
+        record = repository.get_ai_inference(object_id)
+        if record and record["status"] != "COMPLETED":
+            raise ServiceError(409, "AI inference has no completed mask")
+    if not record or not record.get("mask_file"):
         raise ServiceError(404, f"{object_type.title()} not found")
     mask = repository.read_image(record["mask_file"])
+    _series, image = get_series(repository, record["series_id"])
+    if (mask.GetSize() != image.GetSize()
+            or not np.allclose(mask.GetSpacing(), image.GetSpacing(), rtol=0, atol=1e-6)
+            or not np.allclose(mask.GetOrigin(), image.GetOrigin(), rtol=0, atol=1e-5)
+            or not np.allclose(mask.GetDirection(), image.GetDirection(), rtol=0, atol=1e-6)):
+        raise ServiceError(409, "Mask geometry does not match CT series; overlay was not rendered")
     if not 0 <= z_index < mask.GetSize()[2]:
         raise ServiceError(404, "Slice index is outside this mask")
     plane = sitk.GetArrayViewFromImage(mask)[z_index] != 0
@@ -357,9 +428,14 @@ def create_export(repository: Repository, request: ExportCreate) -> dict[str, An
     if request.object_type == "roi":
         record = repository.get_roi(request.object_id)
         series_id = record["series_id"] if record else None
-    else:
+    elif request.object_type == "segmentation":
         record = repository.get_segmentation(request.object_id)
         series_id = record["series_id"] if record else None
+    else:
+        record = repository.get_ai_inference(request.object_id)
+        series_id = record["series_id"] if record else None
+        if record and record["status"] != "COMPLETED":
+            raise ServiceError(409, "Only completed AI inference can be exported")
     if not record:
         raise ServiceError(404, f"{request.object_type.title()} not found")
     export_id = uuid.uuid4().hex
@@ -370,17 +446,22 @@ def create_export(repository: Repository, request: ExportCreate) -> dict[str, An
     if request.object_type == "roi":
         details = {"roi_metadata": record["metadata"],
                    "protocol_status": record["metadata"].get("protocol_status", "UNVERIFIED")}
-    else:
+    elif request.object_type == "segmentation":
         details = {"segmentation_metadata": record["metadata"],
                    "algorithm_configuration": record["config"],
                    "roi_reference": record["roi_id"]}
+    else:
+        details = {"inference_metadata": record["metadata"],
+                   "model_configuration": record["configuration"],
+                   "model_id": record["model_id"], "device": record["device"]}
     metadata = {"export_id": export_id, "object_type": request.object_type,
-                "object_id": request.object_id, "revision": record["revision"],
+                "object_id": request.object_id, "revision": record.get("revision", 1),
                 "series_id": series_id, "geometry": "preserved in MetaImage mask",
                 "image_geometry": {key: series[key] for key in
                                     ("dimensions_xyz", "spacing_xyz_mm", "origin_lps_mm", "direction_lps")},
-                "review_history": repository.list_object_reviews(series_id, request.object_type,
-                                                                 request.object_id),
+                "review_history": (repository.list_object_reviews(series_id, request.object_type,
+                                                                   request.object_id)
+                                   if request.object_type != "ai_inference" else []),
                 "clinical_status": "NOT_VALIDATED", "patient_identifiers_included": False,
                 **details}
     with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as bundle:
