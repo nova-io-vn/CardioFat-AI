@@ -1,0 +1,238 @@
+{
+  "scope": "Authorized read-only sample; technical checks only; no clinical approval",
+  "bmp": {
+    "FatImages": {
+      "file_count": 926,
+      "sample_count": 3,
+      "samples": [
+        {
+          "size": [
+            512,
+            512
+          ],
+          "mode": "L",
+          "min": 0,
+          "max": 255,
+          "unique_count": 171,
+          "readable": true
+        },
+        {
+          "size": [
+            512,
+            512
+          ],
+          "mode": "L",
+          "min": 0,
+          "max": 255,
+          "unique_count": 171,
+          "readable": true
+        },
+        {
+          "size": [
+            512,
+            512
+          ],
+          "mode": "L",
+          "min": 0,
+          "max": 255,
+          "unique_count": 171,
+          "readable": true
+        }
+      ],
+      "semantics": "UNKNOWN",
+      "physical_alignment": "UNKNOWN"
+    },
+    "GroundTruth-CombinedRange": {
+      "file_count": 849,
+      "sample_count": 3,
+      "samples": [
+        {
+          "size": [
+            512,
+            512
+          ],
+          "mode": "RGB",
+          "min": 0,
+          "max": 255,
+          "unique_count": 256,
+          "readable": true
+        },
+        {
+          "size": [
+            512,
+            512
+          ],
+          "mode": "RGB",
+          "min": 0,
+          "max": 255,
+          "unique_count": 256,
+          "readable": true
+        },
+        {
+          "size": [
+            512,
+            512
+          ],
+          "mode": "RGB",
+          "min": 0,
+          "max": 255,
+          "unique_count": 256,
+          "readable": true
+        }
+      ],
+      "semantics": "UNKNOWN",
+      "physical_alignment": "UNKNOWN"
+    },
+    "GroundTruth-FatRange": {
+      "file_count": 844,
+      "sample_count": 3,
+      "samples": [
+        {
+          "size": [
+            512,
+            512
+          ],
+          "mode": "RGB",
+          "min": 0,
+          "max": 255,
+          "unique_count": 250,
+          "readable": true
+        },
+        {
+          "size": [
+            512,
+            512
+          ],
+          "mode": "RGB",
+          "min": 0,
+          "max": 255,
+          "unique_count": 247,
+          "readable": true
+        },
+        {
+          "size": [
+            512,
+            512
+          ],
+          "mode": "RGB",
+          "min": 0,
+          "max": 255,
+          "unique_count": 249,
+          "readable": true
+        }
+      ],
+      "semantics": "UNKNOWN",
+      "physical_alignment": "UNKNOWN"
+    },
+    "GroundTruth-HigherRange": {
+      "file_count": 849,
+      "sample_count": 3,
+      "samples": [
+        {
+          "size": [
+            512,
+            512
+          ],
+          "mode": "RGB",
+          "min": 0,
+          "max": 255,
+          "unique_count": 256,
+          "readable": true
+        },
+        {
+          "size": [
+            512,
+            512
+          ],
+          "mode": "RGB",
+          "min": 0,
+          "max": 255,
+          "unique_count": 256,
+          "readable": true
+        },
+        {
+          "size": [
+            512,
+            512
+          ],
+          "mode": "RGB",
+          "min": 0,
+          "max": 255,
+          "unique_count": 256,
+          "readable": true
+        }
+      ],
+      "semantics": "UNKNOWN",
+      "physical_alignment": "UNKNOWN"
+    }
+  },
+  "dicom_sample": [
+    {
+      "instance_count": 43,
+      "validation_codes": [],
+      "valid": true,
+      "size_xyz": [
+        512,
+        512,
+        43
+      ],
+      "spacing": [
+        0.3515625,
+        0.3515625,
+        3.0
+      ],
+      "hu_min": -1024.0,
+      "hu_max": 1004.0,
+      "hu_finite": true,
+      "load": "VALID",
+      "files_unchanged": true
+    },
+    {
+      "instance_count": 42,
+      "validation_codes": [],
+      "valid": true,
+      "size_xyz": [
+        512,
+        512,
+        42
+      ],
+      "spacing": [
+        0.3515625,
+        0.3515625,
+        3.0
+      ],
+      "hu_min": -1024.0,
+      "hu_max": 952.0,
+      "hu_finite": true,
+      "load": "VALID",
+      "files_unchanged": true
+    },
+    {
+      "instance_count": 45,
+      "validation_codes": [],
+      "valid": true,
+      "size_xyz": [
+        512,
+        512,
+        45
+      ],
+      "spacing": [
+        0.306640625,
+        0.306640625,
+        3.0
+      ],
+      "hu_min": -1024.0,
+      "hu_max": 1078.0,
+      "hu_finite": true,
+      "load": "VALID",
+      "files_unchanged": true
+    }
+  ],
+  "dicom_discovery": {
+    "valid_uid_groups": 9,
+    "grouped_instances": 380,
+    "issue_counts": {
+      "INVALID_INSTANCE_UID": 498
+    }
+  }
+}

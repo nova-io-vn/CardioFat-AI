@@ -85,6 +85,7 @@ async function refreshStudies() {
   }
 }
 async function loadSeries(seriesId) {
+  if (state.dirty && !window.confirm("Discard unsaved mask edits and open another series?")) return;
   try {
     const [series, geometry, slices, rois, segmentations, aiInferences] = await Promise.all([
       json(`/series/${idPath(seriesId)}`), json(`/series/${idPath(seriesId)}/geometry`),
@@ -126,7 +127,9 @@ async function loadSeries(seriesId) {
 async function loadObjectMask() {
   const objectId = activeObject();
   if (!objectId || !state.seriesId) { state.mask = new Uint8Array(state.width * state.height); return; }
-  const data = await json(`/${state.objectType === "roi" ? "roi" : "segmentations"}/${idPath(objectId)}/mask?slice_index=${state.z}`);
+  const slice = state.z, series = state.seriesId, type = state.objectType;
+  const data = await json(`/${type === "roi" ? "roi" : "segmentations"}/${idPath(objectId)}/mask?slice_index=${slice}`);
+  if (slice !== state.z || series !== state.seriesId || type !== state.objectType || objectId !== activeObject()) return;
   const packed = Uint8Array.from(atob(data.packed_bits_base64), (c) => c.charCodeAt(0));
   const bits = new Uint8Array(state.width * state.height);
   for (let i = 0; i < bits.length; i++) bits[i] = (packed[i >> 3] >> (i & 7)) & 1;
@@ -165,17 +168,20 @@ async function render() {
     const opacity = Number($("opacity").value) / 100;
     if ($("showROI").checked && state.roiId && !(state.dirty && state.objectType === "roi")) {
       const url = `/api/v1/roi/${idPath(state.roiId)}/mask.png?slice_index=${state.z}`;
-      const roiImg = await cachedPng(url); ctx.globalAlpha = opacity * 0.75; ctx.drawImage(roiImg, 0, 0, canvas.width, canvas.height); ctx.globalAlpha = 1;
+      const roiImg = await cachedPng(url); if (token !== state.renderToken) return;
+      ctx.globalAlpha = opacity * 0.75; ctx.drawImage(roiImg, 0, 0, canvas.width, canvas.height); ctx.globalAlpha = 1;
     }
     if ($("showSeg").checked && state.segmentationId && !(state.dirty && state.objectType === "segmentation")) {
       const url = `/api/v1/segmentations/${idPath(state.segmentationId)}/mask.png?slice_index=${state.z}`;
-      const segImg = await cachedPng(url); ctx.globalAlpha = opacity; ctx.drawImage(segImg, 0, 0, canvas.width, canvas.height); ctx.globalAlpha = 1;
+      const segImg = await cachedPng(url); if (token !== state.renderToken) return;
+      ctx.globalAlpha = opacity; ctx.drawImage(segImg, 0, 0, canvas.width, canvas.height); ctx.globalAlpha = 1;
     }
     if ($("showAI").checked && state.aiInferenceId) {
       const selected = state.aiInferences.find((item) => item.id === state.aiInferenceId);
       if (selected?.status === "COMPLETED") {
         const url = `/api/v1/ai-inferences/${idPath(state.aiInferenceId)}/mask.png?slice_index=${state.z}`;
-        const aiImg = await cachedPng(url); ctx.globalAlpha = opacity; ctx.drawImage(aiImg, 0, 0, canvas.width, canvas.height); ctx.globalAlpha = 1;
+        const aiImg = await cachedPng(url); if (token !== state.renderToken) return;
+        ctx.globalAlpha = opacity; ctx.drawImage(aiImg, 0, 0, canvas.width, canvas.height); ctx.globalAlpha = 1;
       }
     }
     if (state.mask && state.dirty && ((state.objectType === "roi" && $("showROI").checked)
@@ -192,7 +198,12 @@ function drawLocalMask() {
     const offset = i * 4; overlay.data[offset] = target[0]; overlay.data[offset + 1] = target[1];
     overlay.data[offset + 2] = target[2]; overlay.data[offset + 3] = alpha;
   }
-  ctx.putImageData(overlay, 0, 0);
+  // putImageData replaces CT pixels, including transparent mask background.
+  // Composite on a separate canvas so the HU display remains visible.
+  const layer = document.createElement("canvas");
+  layer.width = state.width; layer.height = state.height;
+  layer.getContext("2d").putImageData(overlay, 0, 0);
+  ctx.drawImage(layer, 0, 0, canvas.width, canvas.height);
 }
 function pointFromEvent(event) {
   const rect = canvas.getBoundingClientRect();

@@ -41,7 +41,8 @@ def load_series(
     """Load a validated single-frame series, sorting by physical position."""
     if not np.isfinite(spacing_tolerance_mm) or spacing_tolerance_mm <= 0:
         raise ValueError("spacing_tolerance_mm must be finite and positive")
-    validation = validation_result or validate_series(series, spacing_tolerance_mm=spacing_tolerance_mm)
+    # A caller-provided report cannot certify files that may have changed since inspection.
+    validation = validate_series(series, spacing_tolerance_mm=spacing_tolerance_mm)
     errors = [issue for issue in validation.issues if issue.level is IssueLevel.ERROR]
     if errors:
         codes = ", ".join(sorted({issue.code for issue in errors}))

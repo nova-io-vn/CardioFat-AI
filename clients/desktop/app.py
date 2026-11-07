@@ -73,6 +73,16 @@ class CardioFatDesktop:
         root.after(250, self.check_health)
 
     def _build_ui(self) -> None:
+        # Match the Web client's restrained local imaging review palette.
+        style = ttk.Style(self.root)
+        style.theme_use("clam")
+        style.configure(".", background="#1c2530", foreground="#e7edf3")
+        style.configure("TEntry", fieldbackground="#202a35", foreground="#e7edf3")
+        style.configure("TCombobox", fieldbackground="#202a35", foreground="#e7edf3")
+        style.configure("Treeview", background="#151b23", fieldbackground="#151b23",
+                        foreground="#e7edf3", rowheight=26)
+        style.map("Treeview", background=[("selected", "#17639e")])
+        self.root.configure(background="#11161d")
         top = ttk.Frame(self.root, padding=6); top.pack(fill="x")
         ttk.Label(top, text="Backend URL").pack(side="left")
         ttk.Entry(top, textvariable=self.base_url, width=32).pack(side="left", padx=4)
@@ -84,7 +94,8 @@ class CardioFatDesktop:
         panes = ttk.Panedwindow(self.root, orient="horizontal"); panes.pack(fill="both", expand=True)
         side = ttk.Frame(panes, padding=8, width=280); panes.add(side, weight=0)
         main = ttk.Frame(panes, padding=8); panes.add(main, weight=1)
-        ttk.Button(side, text="Import DICOM files…", command=self.import_files).pack(fill="x")
+        ttk.Button(side, text="Choose CT folder", command=self.import_folder).pack(fill="x")
+        ttk.Button(side, text="Choose DICOM files…", command=self.import_files).pack(fill="x", pady=(4, 0))
         ttk.Button(side, text="Refresh studies", command=self.refresh_studies).pack(fill="x", pady=(4, 8))
         self.study_tree = ttk.Treeview(side, show="tree", height=24)
         self.study_tree.pack(fill="both", expand=True)
@@ -315,7 +326,7 @@ class CardioFatDesktop:
             self.geometry = self.get_json(f"/series/{series_id}/geometry")
             self.series_id = series_id
             self.width, self.height, self.depth = self.geometry["dimensions_xyz"]
-            self.z = self.depth // 2
+            self.z = 0
             self.slice_slider.configure(to=self.depth - 1); self.slice_slider.set(self.z)
             self.roi_id = None; self.segmentation_id = None
             self.roi_choice.set(""); self.seg_choice.set(""); self.roi_lookup.clear(); self.segmentation_lookup.clear()

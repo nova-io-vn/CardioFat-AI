@@ -11,7 +11,7 @@ from pydicom.errors import InvalidDicomError
 
 from cardiofat.utils.dicom_io import read_dicom
 
-from .geometry import sort_positions
+from .geometry import slice_normal, sort_positions
 from .metadata import FieldStatus, extract_metadata
 from .series_discovery import DicomSeries
 
@@ -61,15 +61,25 @@ def validate_series(series: DicomSeries, *, spacing_tolerance_mm: float = 0.05) 
     expected = (series.study_instance_uid, series.series_instance_uid)
     dimensions, orientations, positions, spacings = set(), [], [], []
     photometrics, pixel_formats = set(), set()
+    seen_sops: set[str] = set()
     for ds in headers:
         meta = extract_metadata(ds)
         if (meta.study_instance_uid.value, meta.series_instance_uid.value) != expected:
             issues.append(ValidationIssue("SERIES_UID_MISMATCH", IssueLevel.ERROR,
                                           "An instance does not belong to the selected study/series."))
         for uid_field in (meta.study_instance_uid, meta.series_instance_uid, meta.sop_instance_uid):
+            if uid_field.status is FieldStatus.MISSING:
+                issues.append(ValidationIssue("MISSING_INSTANCE_UID", IssueLevel.ERROR,
+                                              "A required DICOM instance UID is missing."))
             if uid_field.status is FieldStatus.INVALID:
                 issues.append(ValidationIssue("INVALID_INSTANCE_UID", IssueLevel.ERROR,
                                               "A required DICOM instance UID is invalid."))
+        if meta.sop_instance_uid.status is FieldStatus.VALID:
+            sop = meta.sop_instance_uid.value
+            if sop in seen_sops:
+                issues.append(ValidationIssue("DUPLICATE_SOP_INSTANCE_UID", IssueLevel.ERROR,
+                                              "Duplicate SOP Instance UID in the selected series."))
+            seen_sops.add(sop)
         if meta.modality.status is not FieldStatus.VALID or meta.modality.value != "CT":
             issues.append(ValidationIssue("UNSUPPORTED_MODALITY", IssueLevel.ERROR,
                                           "The selected series contains a missing or non-CT modality."))
@@ -143,6 +153,13 @@ def validate_series(series: DicomSeries, *, spacing_tolerance_mm: float = 0.05) 
     elif orientations:
         try:
             _, sorted_positions = sort_positions(positions, orientations[0])
+            points = np.asarray(positions, dtype=float)
+            normal = slice_normal(orientations[0])
+            offsets = points - points[0]
+            lateral = offsets - np.outer(offsets @ normal, normal)
+            if np.any(np.linalg.norm(lateral, axis=1) > spacing_tolerance_mm):
+                issues.append(ValidationIssue("UNSUPPORTED_IN_PLANE_SHIFT", IssueLevel.ERROR,
+                                              "Slice origins shift within the image plane; orthogonal reconstruction refused."))
             diffs = np.diff(sorted_positions)
             if np.any(diffs <= spacing_tolerance_mm):
                 issues.append(ValidationIssue("DUPLICATE_SLICE_POSITION", IssueLevel.ERROR,
