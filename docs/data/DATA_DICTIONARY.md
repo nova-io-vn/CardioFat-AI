@@ -814,3 +814,7 @@ Any implementation decision that changes the meaning of a field must be document
 | Dataset-specific mappings | Pending |
 
 **Final principle:** CardioFat AI must preserve the distinction between raw imaging data, verified Ground Truth, AI predictions, and physician-reviewed results. No clinical or quantitative result should be considered validated until its data provenance, label semantics, and physical geometry have been verified.
+
+## Inference timing fields (2026-11-08)
+
+All values are measured seconds, not ETAs. model_load_seconds covers model loading/checks when uncached; inference_and_quantification_seconds covers preprocessing, prediction, restoration, validation and measurement. job_processing_seconds covers worker execution through result construction before persistence. timing_scope: WORKER_START_TO_RESULT_BEFORE_PERSISTENCE_EXCLUDES_IMPORT_AND_QUEUE. Upload/import, queue time and rendering are excluded. Device remains explicit cpu/cuda. Clinical status remains NOT_VALIDATED.

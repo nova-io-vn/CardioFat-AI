@@ -533,3 +533,26 @@ CardioFat AI đang trong giai đoạn xây dựng pipeline và xác minh dữ li
 Mọi kết quả trong các phiên bản tiếp theo của Model Card phải dựa trên experiment log và dữ liệu đánh giá thực tế.
 
 **End of document.**
+## Preparation status update
+
+No trained EAT checkpoint has been added. Planned comparisons: nnU-Net 2D/3D baseline, auxiliary pericardial localization using a qualified TotalSegmentator task, and a separate MedicalNet-compatible pretrained-encoder model. MedicalNet weights are not interchangeable with nnU-Net topology. Current torch is CPU-only; GPU training is deferred to a reviewed Colab handoff after mapping/encoding/patient split/data transfer permission gates. Registry segmentation_type now separates anatomical targets; AVAILABLE requires explicit type. All clinical statuses remain NOT_VALIDATED.
+
+
+## Full-data preparation update (2026-11-07)
+
+All 878 CT instances have private technical derivatives and 20 HU volumes. Ten cases contain 391 verified annotation planes with explicit ignore regions. Ten further cases await correspondence. No model, weights or model performance changed. The earlier four-case export/split is superseded for training. The owner deferred a new split pending more recovery; no training or cloud upload occurred. See [full normalization report](../../reports/training_preparation/FULL_DATA_NORMALIZATION_REPORT.md).
+
+## Approved 6/2/2 handoff (2026-11-07)
+
+After additional recovery diagnostics, the owner explicitly approved 6 training / 2 validation / 2 independent test cases. This supersedes the earlier split deferral. A fresh private Dataset502_CardioFatPartialV2 export contains 10 cases / 419 CT slices / 391 matched annotation planes with explicit ignore=2. Ten unresolved cases remain excluded; no unknown voxel became a negative label. All NIfTI voxel/grid read-backs passed. The independent test has only partial references; it is not a dense full-volume EAT benchmark.
+
+An allowlisted Colab development bundle contains only the 8 training/validation cases, dataset.json, fixed fold-0 splits and a checksum manifest. No original DICOM/BMP, holdout images/labels or private source mapping is included. Local creation of this bundle does not authorize cloud transfer. The notebook checks the frozen manifest, files, geometry, GPU and installed ignore-label behavior before planning. Installation, preprocessing and training have separate explicit start controls. No package was installed locally and no training/upload occurred.
+
+Experiment: EXP-NNUNET2D-20261107-001, PLANNED. The local PyTorch build is CPU-only. Colab GPU connection, exact cloud-destination authorization, runtime dependency checks and training budget remain pending. See [Colab preparation report](../../reports/training_preparation/COLAB_PREPARATION_REPORT.md). Clinical validation remains NOT_VALIDATED.
+
+
+## Authorized Colab execution update (2026-11-07)
+
+Owner-authorized transfer of the 8-case development bundle completed; ZIP/manifest/file hashes and all 8 physical image/mask grids passed on Colab T4. PyPI nnunetv2 2.8.1 failed the ignore/HU fingerprint regression. The owner approved official source commit `4d545737e61fffe3399bcca83501e853b8cdec1a`; the fresh-interpreter regression passed after installation. Planning/preprocessing completed with the fixed fold-0 split.
+
+EXP-NNUNET2DPILOT-20261107-001 COMPLETED 20 epochs using official nnUNetTrainer_20epochs, no pretrained weights, Tesla T4. Total recorded training/validation QA time: 3749.14 s. Two partial-reference development validation cases yielded foreground-mean Dice 0.82448 and IoU 0.70426. These are not independent-test or complete-reference volume accuracy results. Both checkpoints and all artifact member hashes were verified. The frozen final checkpoint is integrated locally as EXPERIMENTAL on CPU. Ten unmapped cases remain excluded; both independent-test cases remain unevaluated. Clinical status: NOT_VALIDATED. See reports/training_preparation/PILOT20_TRAINING_AND_INTEGRATION_REPORT.md.

@@ -44,8 +44,13 @@ class ModelMetadata:
     preprocessing: dict[str, Any] = field(default_factory=dict)
     configuration: dict[str, Any] = field(default_factory=dict)
     clinical_status: str = "NOT_VALIDATED"
+    segmentation_type: str = "UNSPECIFIED"
 
     def __post_init__(self) -> None:
+        if self.segmentation_type not in {"UNSPECIFIED", "EAT", "PERICARDIUM", "HEART", "GENERAL_FAT", "SYNTHETIC"}:
+            raise ValueError("Unknown segmentation type")
+        if self.status is ModelStatus.AVAILABLE and self.segmentation_type == "UNSPECIFIED":
+            raise ValueError("AVAILABLE models require explicit segmentation type")
         if not _TOKEN.fullmatch(self.model_id):
             raise ValueError("Model ID must be a safe token")
         if not self.name.strip() or not self.version.strip() or not self.architecture.strip():

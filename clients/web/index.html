@@ -1,120 +1,104 @@
-<!doctype html>
-<html lang="en">
+﻿<!doctype html>
+<html lang="vi">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <title>CardioFat AI — Local Review</title>
+  <title>CardioFat AI — CT workspace</title>
   <link rel="stylesheet" href="/assets/app.css">
 </head>
 <body>
   <header class="topbar">
-    <div><strong>CardioFat AI</strong><span class="subtle">Local imaging review</span></div>
-    <div class="status"><span id="apiDot" class="dot"></span><span id="apiStatus">Connecting…</span></div>
+    <div class="brand"><strong>CardioFat <span>AI</span></strong><small>CT segmentation workspace</small></div>
+    <div class="header-status"><span class="badge">EXPERIMENTAL</span><span class="status"><span id="apiDot" class="dot"></span><span id="apiStatus">Đang kết nối…</span></span></div>
   </header>
+  <nav class="workflow" aria-label="Quy trình xử lý">
+    <span id="stepImport" class="step active"><b>1</b> Nạp CT</span><span id="stepSeries" class="step"><b>2</b> Mở series</span><span id="stepAI" class="step"><b>3</b> Chạy AI</span><span id="stepResult" class="step"><b>4</b> Kiểm tra & xuất</span>
+    <span id="workflowHint" role="status">Chọn một folder DICOM để bắt đầu.</span>
+  </nav>
   <main class="layout">
     <aside class="sidebar">
       <section class="panel">
-        <h2>Import DICOM</h2>
-        <p>Files are processed locally. Patient tags are not shown in the client.</p>
+        <div class="section-heading"><h2>Nạp CT DICOM</h2><span class="eyebrow">BƯỚC 1</span></div>
+        <p>Chọn folder của một ca. Dữ liệu được xử lý trên máy này.</p>
         <input id="dicomFiles" class="visually-hidden" type="file" multiple webkitdirectory directory>
-        <label for="dicomFiles" class="file-picker">Choose CT folder</label>
+        <label for="dicomFiles" class="file-picker">Chọn folder CT</label>
         <input id="dicomFileFallback" class="visually-hidden" type="file" multiple>
-        <div id="dropZone" class="drop-zone" tabindex="0">Drop a DICOM folder here, or choose files
-          <button id="chooseFilesButton" type="button">Choose files</button>
-        </div>
-        <div id="fileCount" class="metadata">No files selected</div>
-        <progress id="uploadProgress" max="100" value="0" hidden></progress>
+        <div id="dropZone" class="drop-zone" tabindex="0">Hoặc kéo folder DICOM vào đây<button id="chooseFilesButton" type="button" class="quiet">Chọn nhiều file</button></div>
+        <div id="fileCount" class="metadata">Chưa chọn file</div>
+        <button id="importButton" class="primary full" disabled>Nạp & kiểm tra DICOM</button>
+        <progress id="uploadProgress" max="100" value="0" hidden aria-label="Tiến trình import"></progress>
         <div id="importStatus" class="metadata" aria-live="polite"></div>
-        <button id="importButton" class="primary" disabled>Import folder</button>
       </section>
       <section class="panel">
-        <h2>Studies and series</h2>
-        <button id="refreshButton">Refresh list</button>
+        <div class="section-heading"><h2>Ca & series</h2><button id="refreshButton" class="compact" title="Nạp lại danh sách ca đã import">Làm mới</button></div>
+        <p>Chọn series để mở ảnh CT. Không hiển thị tên bệnh nhân.</p>
         <div id="studyList" class="study-list"></div>
       </section>
       <section class="panel" id="seriesPanel" hidden>
-        <h2 id="seriesTitle">Series</h2>
+        <h2 id="seriesTitle">Series đang mở</h2>
         <div id="geometryInfo" class="metadata"></div>
-        <label>Slice <span id="sliceLabel">0</span>
-          <input id="sliceSlider" type="range" min="0" max="0" value="0">
-        </label>
-        <label>ROI draft <select id="roiSelect"><option value="">Select ROI</option></select></label>
-        <label>Baseline mask <select id="segSelect"><option value="">Select baseline</option></select></label>
       </section>
+      <details class="panel help-panel"><summary>Cách thao tác trên ảnh</summary><p>Cuộn chuột: chuyển lát.<br>Ctrl + cuộn: zoom.<br>Giữ chuột giữa: pan.<br>Giữ chuột phải: Window/Level.<br>Chọn HU probe rồi bấm ảnh để đọc HU.</p></details>
     </aside>
     <section class="workspace">
-      <div class="toolbar">
-        <label>Tool
-          <select id="toolSelect">
-            <option value="pan">Pan</option><option value="brush">Brush</option>
-            <option value="erase">Eraser</option><option value="polygon">Polygon add</option>
-            <option value="polygon_erase">Polygon remove</option>
-            <option value="probe">HU probe</option>
-          </select>
-        </label>
-        <label>Target
-          <select id="editTarget"><option value="roi">Manual ROI</option><option value="segmentation">Baseline mask</option></select>
-        </label>
-        <label>Brush <input id="brushSize" type="number" min="1" max="80" value="5"></label>
-        <label>Opacity <input id="opacity" type="range" min="0" max="100" value="45"></label>
-        <label>Zoom <input id="zoom" type="range" min="50" max="500" value="100"></label>
-        <span id="zoomLabel" class="metadata">100%</span>
-        <button id="zoomIn">Zoom +</button><button id="zoomOut">Zoom −</button>
-        <button id="undoButton">Undo</button><button id="redoButton">Redo</button><button id="clearEditButton">Clear edit</button>
-        <button id="saveMaskButton" class="primary">Save revision</button>
-      </div>
-      <div class="toolbar secondary">
-        <label>Window level <input id="windowLevel" type="number" value="-500"></label>
-        <label>Window width <input id="windowWidth" type="number" min="1" value="1500"></label>
-        <button id="applyWindow">Apply W/L</button>
-        <button id="resetWL">Reset W/L</button>
-        <button id="resetView">Reset view</button>
-        <label><input id="showROI" type="checkbox" checked> ROI overlay</label>
-        <label><input id="showSeg" type="checkbox" checked> Baseline overlay</label>
-        <button id="newROIButton">New ROI draft</button>
-      </div>
-      <div class="toolbar secondary ai-toolbar">
-        <label>AI model <select id="aiModelSelect"><option value="">No registered model</option></select></label>
-        <label>Device <select id="aiDevice"><option value="cpu">CPU</option><option value="cuda">CUDA</option></select></label>
-        <button id="runAIButton" class="primary" disabled>Run AI segmentation</button>
-        <progress id="aiProgress" max="100" hidden></progress>
-        <label><input id="showAI" type="checkbox" checked> AI mask overlay</label>
-        <label>AI result <select id="aiResultSelect"><option value="">No AI result</option></select></label>
-        <button id="exportAIButton" disabled>Export AI result</button>
-        <span id="aiStatus" class="experimental">No model weights registered</span>
-        <span id="aiSummary" class="metadata">AI outputs remain experimental and require human review.</span>
-      </div>
-      <div class="viewer-shell" id="viewerShell" tabindex="0" aria-label="CT viewport; wheel changes slice, Ctrl-wheel zooms">
-        <canvas id="viewer" width="512" height="512" aria-label="Axial CT viewer"></canvas>
-        <div id="emptyState">Import or select a DICOM series to begin.</div>
-      </div>
-      <div class="readout"><span id="probeReadout">HU probe: move over CT and click</span><span id="geometryStatus">No series loaded</span></div>
-      <section class="review-panel">
-        <div class="baseline-form">
-          <h2>Experimental baseline</h2>
-          <label>Lower HU <input id="lowerHU" type="number" step="any" placeholder="required"></label>
-          <label>Upper HU <input id="upperHU" type="number" step="any" placeholder="required"></label>
-          <label>Postprocessing <select id="postprocessing"><option>none</option><option>opening</option><option>closing</option><option>largest_component</option></select></label>
-          <button id="runBaseline" class="primary">Run baseline</button>
-          <span class="experimental">EXPERIMENTAL • not clinically validated</span>
-          <div id="segSummary"></div>
-        </div>
-        <div class="actions">
-          <h2>Human review</h2>
-          <p>Accept is workflow approval only. It does not verify an anatomical protocol or create Ground Truth.</p>
-          <div class="button-row">
-            <button data-review="SAVE_DRAFT">Save draft</button>
-            <button data-review="BEGIN_REVIEW">Begin review</button>
-            <button data-review="ACCEPT" class="primary">Accept for workflow</button>
-            <button data-review="REQUEST_REVISION">Request revision</button>
-            <button data-review="REJECT" class="danger">Reject</button>
+      <div class="viewer-layout">
+        <section class="ct-panel" aria-label="CT viewer">
+          <div class="section-heading viewer-heading"><h1>CT axial</h1><span class="eyebrow">HU & PHYSICAL GEOMETRY</span></div>
+          <div class="toolbar viewer-tools">
+            <label>Công cụ<select id="toolSelect"><option value="pan">Pan / di chuyển</option><option value="probe">HU probe</option><option value="brush">Vẽ mask — nâng cao</option><option value="erase">Xóa mask — nâng cao</option><option value="polygon">Polygon thêm — nâng cao</option><option value="polygon_erase">Polygon xóa — nâng cao</option></select></label>
+            <label>Level<input id="windowLevel" type="number" value="-500"></label><label>Width<input id="windowWidth" type="number" min="1" value="1500"></label>
+            <button id="applyWindow">Áp dụng W/L</button><button id="resetWL" class="quiet">Reset W/L</button>
           </div>
-          <div id="reviewState" class="metadata">Expert status: UNVERIFIED • Clinical status: NOT_VALIDATED</div>
-          <h3>Review history</h3><ol id="historyList"></ol>
-          <button id="exportButton">Export selected mask + manifest</button>
+          <div class="viewer-shell" id="viewerShell" tabindex="0" aria-label="CT viewport; wheel changes slice, Ctrl-wheel zooms">
+            <canvas id="viewer" width="512" height="512" aria-label="Axial CT viewer"></canvas>
+            <div id="emptyState"><div><span class="empty-icon">CT</span><h2>Chưa mở ảnh CT</h2><p>Nạp folder ở bên trái, sau đó chọn một series hợp lệ.</p><small>Không cần vẽ ROI để chạy model AI hiện tại.</small></div></div>
+          </div>
+          <div class="slice-bar"><label>Lát cắt <strong id="sliceLabel">0 / 0</strong></label><input id="sliceSlider" type="range" min="0" max="0" value="0" aria-label="Chọn lát CT"></div>
+          <div class="toolbar navigation-tools"><button id="zoomOut" aria-label="Thu nhỏ">−</button><input id="zoom" type="range" min="50" max="500" value="100" aria-label="Zoom"><span id="zoomLabel">100%</span><button id="zoomIn" aria-label="Phóng to">+</button><button id="resetView">Reset khung nhìn</button></div>
+          <div class="readout"><span id="probeReadout">HU probe: chọn công cụ và bấm ảnh CT</span><span id="geometryStatus">Chưa mở series</span></div>
+        </section>
+        <aside class="result-sidebar">
+          <section class="panel ai-panel">
+            <div class="section-heading"><h2>Phân đoạn AI</h2><span class="eyebrow">BƯỚC 3</span></div>
+            <p>Chạy trên series đang mở. Không cần nhập ngưỡng HU.</p>
+            <label>Model<select id="aiModelSelect"><option value="">Đang tải danh sách model…</option></select></label>
+            <label>Thiết bị<select id="aiDevice"><option value="cpu">CPU</option><option value="cuda" selected>CUDA (GPU)</option></select></label>
+            <button id="runAIButton" class="primary full" disabled>Chạy AI segmentation</button>
+            <progress id="aiProgress" max="100" hidden aria-label="AI đang xử lý"></progress>
+            <div id="aiStatus" class="metadata" role="status">Chưa mở series</div>
+          </section>
+          <section class="panel result-panel">
+            <div class="section-heading"><h2>Kết quả</h2><span class="eyebrow">BƯỚC 4</span></div>
+            <label>Lần chạy<select id="aiResultSelect"><option value="">Chưa có kết quả</option></select></label>
+            <button id="refreshAIResults" class="compact full" disabled>Cập nhật kết quả</button>
+            <div class="measurement"><span>Thể tích mask dự đoán</span><strong id="aiVolume">—</strong><small id="aiElapsed">Chưa có phép đo</small></div>
+            <div class="overlay-options"><label><input id="showAI" type="checkbox" checked> Hiện mask AI</label><label>Độ phủ<input id="opacity" type="range" min="0" max="100" value="45"></label></div>
+            <div id="aiSummary" class="metadata">Kết quả AI cần được kiểm tra trước khi sử dụng.</div>
+            <button id="exportAIButton" class="full" disabled>Xuất kết quả AI</button>
+            <p class="experimental">EXPERIMENTAL · Chưa xác thực lâm sàng</p>
+          </section>
+        </aside>
+      </div>
+      <details id="advancedPanel" class="advanced-panel">
+        <summary><span>ROI thủ công, baseline & review</span><small>Nâng cao · Không bắt buộc để chạy AI</small></summary>
+        <div class="advanced-content">
+          <p class="scope-note">Các công cụ dưới đây chỉnh ROI / baseline được chọn, không chỉnh trực tiếp kết quả AI. Thao tác Accept không xác nhận ground truth.</p>
+          <div class="toolbar editor-tools">
+            <button id="newROIButton">Tạo ROI mới</button>
+            <label>ROI<select id="roiSelect"><option value="">Chọn ROI</option></select></label>
+            <label>Baseline<select id="segSelect"><option value="">Chọn baseline</option></select></label>
+            <label>Đối tượng chỉnh<select id="editTarget"><option value="roi">Manual ROI</option><option value="segmentation">Baseline mask</option></select></label>
+            <label>Cỡ bút<input id="brushSize" type="number" min="1" max="80" value="5"></label>
+            <label><input id="showROI" type="checkbox" checked> Hiện ROI</label><label><input id="showSeg" type="checkbox" checked> Hiện baseline</label>
+            <button id="undoButton">Undo</button><button id="redoButton">Redo</button><button id="clearEditButton" class="danger" title="Xóa mask trên lát hiện tại; có thể Undo trước khi lưu">Xóa mask lát này</button><button id="saveMaskButton" class="primary">Lưu revision</button>
+          </div>
+          <section class="review-panel">
+            <div class="baseline-form"><h2>Threshold baseline — thử nghiệm</h2><p>Cần ROI không rỗng và ngưỡng được cung cấp rõ ràng; đây không phải model AI.</p><label>Lower HU<input id="lowerHU" type="number" step="any" placeholder="required"></label><label>Upper HU<input id="upperHU" type="number" step="any" placeholder="required"></label><label>Hậu xử lý<select id="postprocessing"><option>none</option><option>opening</option><option>closing</option><option>largest_component</option></select></label><button id="runBaseline">Chạy baseline</button><div id="segSummary"></div></div>
+            <div class="actions"><h2>Review ROI / baseline đang chọn</h2><p>Đây là chấp nhận trong workflow, không xác nhận protocol hay clinical validation.</p><div class="button-row"><button data-review="SAVE_DRAFT">Lưu nháp</button><button data-review="BEGIN_REVIEW">Bắt đầu review</button><button data-review="ACCEPT">Chấp nhận workflow</button><button data-review="REQUEST_REVISION">Yêu cầu sửa</button><button data-review="REJECT" class="danger">Từ chối</button></div><div id="reviewState" class="metadata">Expert: UNVERIFIED · Clinical: NOT_VALIDATED</div><h3>Lịch sử</h3><ol id="historyList"></ol><button id="exportButton">Xuất ROI / baseline + manifest</button></div>
+          </section>
         </div>
-      </section>
+      </details>
       <div id="toast" role="status" aria-live="polite"></div>
     </section>
   </main>

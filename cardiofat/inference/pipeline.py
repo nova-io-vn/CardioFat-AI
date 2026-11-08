@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from typing import Any
 
@@ -105,6 +105,13 @@ def run_inference(
         raise ValueError("A non-identifying source series reference is required")
     if device not in metadata.supported_devices:
         raise ValueError("Requested device is not supported by model metadata")
+    if metadata.input_requirements.get("preprocessing_owner") == "adapter":
+        if request.preprocessing != PreprocessingConfig() or request.patch is not None:
+            raise ValueError("This model owns preprocessing and patching; outer transforms are refused")
+        if "_source_spacing_zyx" in request.parameters:
+            raise ValueError("Physical spacing must come from the source image, not caller parameters")
+        request = replace(request, parameters={**request.parameters,
+                          "_source_spacing_zyx": tuple(reversed(image.GetSpacing()))})
     prepared = prepare_hu_volume(
         image, hu_status=request.hu_status, input_is_hu=request.input_is_hu,
         config=request.preprocessing, patch=request.patch,
@@ -131,6 +138,8 @@ def run_inference(
         "model_id": metadata.model_id,
         "model_name": metadata.name,
         "model_version": metadata.version,
+        "segmentation_type": metadata.segmentation_type,
+        "measurement_target": metadata.segmentation_type,
         "architecture": metadata.architecture,
         "weight_sha256": metadata.weight_sha256,
         "source_reference": source_reference,
@@ -139,6 +148,7 @@ def run_inference(
         "input_hu_status": request.hu_status,
         "hu_rescale_applied_in_inference": False,
         "preprocessing": prepared.operations,
+        "model_preprocessing": dict(metadata.preprocessing),
         "model_configuration": model_configuration,
         "inference_parameters": dict(request.parameters),
         "output_labels": list(metadata.output_labels),

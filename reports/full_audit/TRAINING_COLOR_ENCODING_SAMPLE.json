@@ -1,0 +1,53 @@
+{
+  "GroundTruth-CombinedRange": {
+    "sampled": 3,
+    "samples": [
+      {
+        "encoding_compatible": false,
+        "reason": "Mixed colors or unsupported encoding; no decoding accepted"
+      },
+      {
+        "encoding_compatible": false,
+        "reason": "Mixed colors or unsupported encoding; no decoding accepted"
+      },
+      {
+        "encoding_compatible": false,
+        "reason": "Mixed colors or unsupported encoding; no decoding accepted"
+      }
+    ]
+  },
+  "GroundTruth-FatRange": {
+    "sampled": 3,
+    "samples": [
+      {
+        "encoding_compatible": false,
+        "reason": "Mixed colors or unsupported encoding; no decoding accepted"
+      },
+      {
+        "encoding_compatible": false,
+        "reason": "Mixed colors or unsupported encoding; no decoding accepted"
+      },
+      {
+        "encoding_compatible": false,
+        "reason": "Mixed colors or unsupported encoding; no decoding accepted"
+      }
+    ]
+  },
+  "GroundTruth-HigherRange": {
+    "sampled": 3,
+    "samples": [
+      {
+        "encoding_compatible": false,
+        "reason": "Mixed colors or unsupported encoding; no decoding accepted"
+      },
+      {
+        "encoding_compatible": false,
+        "reason": "Mixed colors or unsupported encoding; no decoding accepted"
+      },
+      {
+        "encoding_compatible": false,
+        "reason": "Mixed colors or unsupported encoding; no decoding accepted"
+      }
+    ]
+  }
+}

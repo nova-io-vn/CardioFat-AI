@@ -168,6 +168,8 @@ def start_ai_inference(repository: Repository, manager: Any, series_id: str,
         raise ServiceError(404, "CT series not found")
     try:
         model = manager.registry.get_metadata(model_id)
+        if model.input_requirements.get("preprocessing_owner") == "adapter" and parameters:
+            raise ServiceError(422, "This model requires its frozen preprocessing; caller overrides are not accepted")
         preprocessing = PreprocessingConfig(**model.preprocessing)
         patch_data = model.input_requirements.get("patch")
         patch = None

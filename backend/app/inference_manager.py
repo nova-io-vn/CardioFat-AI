@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
+from time import perf_counter
 
 from cardiofat.inference.models import ModelMetadata
 from cardiofat.inference.pipeline import InferenceRequest, run_inference
@@ -32,8 +33,11 @@ class InferenceJobManager:
             "version": metadata.version,
             "architecture": metadata.architecture,
             "status": metadata.status.value,
+            "runnable": bool(metadata.weight_path and metadata.weight_sha256
+                             and metadata.status.value != "DISABLED"),
             "output_labels": list(metadata.output_labels),
             "target_label": metadata.target_label,
+            "segmentation_type": metadata.segmentation_type,
             "source": metadata.source,
             "license": metadata.license,
             "supported_devices": list(metadata.supported_devices),
@@ -80,16 +84,26 @@ class InferenceJobManager:
         device: str,
         request: InferenceRequest,
     ) -> None:
+        started = perf_counter()
         self.repository.update_ai_inference(inference_id, "RUNNING", {})
         try:
             series = self.repository.get_series(series_id)
             if series is None:
                 raise ValueError("Source series is unavailable")
             image = self.repository.read_image(series["volume_file"])
+            load_started = perf_counter()
             metadata, adapter = self.registry.load(model_id, device)
+            load_seconds = perf_counter() - load_started
+            inference_started = perf_counter()
             result = run_inference(
                 image, adapter, metadata, request, source_reference=series_id, device=device,
             )
+            result.metadata.update({
+                "model_load_seconds": load_seconds,
+                "inference_and_quantification_seconds": perf_counter() - inference_started,
+                "job_processing_seconds": perf_counter() - started,
+                "timing_scope": "WORKER_START_TO_RESULT_BEFORE_PERSISTENCE_EXCLUDES_IMPORT_AND_QUEUE",
+            })
             self.repository.update_ai_inference(
                 inference_id, "COMPLETED", result.metadata, result.mask,
             )

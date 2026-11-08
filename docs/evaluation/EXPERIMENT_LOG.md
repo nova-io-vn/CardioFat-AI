@@ -543,3 +543,14 @@ app/
 Experiment Log là nguồn ghi nhận chính thức về tiến độ thực nghiệm của CardioFat AI. Mọi kết luận về hiệu quả model phải truy xuất được về experiment cụ thể, dữ liệu sử dụng, cấu hình và kết quả thực tế.
 
 **End of document.**
+
+## EXP-NNUNET2D-20261107-001
+
+Status: PLANNED / execution NOT_RUN. Partial-label Dataset502_CardioFatPartialV2; owner-approved patient split 6/2/2. Proposed nnunetv2 2.8.1, 2D, nnUNetTrainer, fold 0, seed 20261107, no pretrained checkpoint. Training GPU, runtime environment and time budget pending. No metric exists. Configuration, source snapshot, provenance and limitations are recorded in [experiment configuration](../../experiments/configs/EXP-NNUNET2D-20261107-001.json) and [handoff report](../../reports/training_preparation/COLAB_PREPARATION_REPORT.md).
+
+
+## Authorized Colab execution update (2026-11-07)
+
+Owner-authorized transfer of the 8-case development bundle completed; ZIP/manifest/file hashes and all 8 physical image/mask grids passed on Colab T4. PyPI nnunetv2 2.8.1 failed the ignore/HU fingerprint regression. The owner approved official source commit `4d545737e61fffe3399bcca83501e853b8cdec1a`; the fresh-interpreter regression passed after installation. Planning/preprocessing completed with the fixed fold-0 split.
+
+EXP-NNUNET2DPILOT-20261107-001 COMPLETED 20 epochs using official nnUNetTrainer_20epochs, no pretrained weights, Tesla T4. Total recorded training/validation QA time: 3749.14 s. Two partial-reference development validation cases yielded foreground-mean Dice 0.82448 and IoU 0.70426. These are not independent-test or complete-reference volume accuracy results. Both checkpoints and all artifact member hashes were verified. The frozen final checkpoint is integrated locally as EXPERIMENTAL on CPU. Ten unmapped cases remain excluded; both independent-test cases remain unevaluated. Clinical status: NOT_VALIDATED. See reports/training_preparation/PILOT20_TRAINING_AND_INTEGRATION_REPORT.md.

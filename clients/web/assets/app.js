@@ -10,6 +10,8 @@ const state = {
   baseCacheKey: null, baseBitmap: null, baseCache: new Map(), overlayCache: new Map(),
   uploadFiles: [], lastWheelAt: 0, wlStart: null, panX: 0, panY: 0, wlRenderTimer: null,
   aiModels: [], aiInferences: [], aiInferenceId: null,
+  importing: false, aiBusy: false, loadingSeries: false, savingMask: false, seriesLoadToken: 0,
+  aiError: null, modelError: null,
 };
 const canvas = $("viewer"), ctx = canvas.getContext("2d", {willReadFrequently: true});
 const shell = $("viewerShell");
@@ -49,22 +51,111 @@ async function checkHealth() {
     await json("/health"); $("apiDot").classList.add("ok"); $("apiStatus").textContent = "Local API connected";
   } catch (_) { $("apiStatus").textContent = "API unavailable"; }
 }
+function modelCanRun(model) {
+  return Boolean(model && ["AVAILABLE", "EXPERIMENTAL"].includes(model.status) &&
+    (model.runnable ?? model.status === "AVAILABLE"));
+}
+function aiTimingSummary(metadata) {
+  const seconds = metadata.job_processing_seconds;
+  return Number.isFinite(seconds) ? ` | ${metadata.device} | ${seconds.toFixed(1)} s (processing)` : "";
+}
+function workflowAvailability(current, model) {
+  const blocked = Boolean(current.importing || current.loadingSeries || current.savingMask);
+  const hasSeries = Boolean(current.seriesId);
+  const objectId = current.objectType === "roi" ? current.roiId : current.segmentationId;
+  const result = (current.aiInferences || []).find((item) => item.id === current.aiInferenceId);
+  const hasActiveJob = (current.aiInferences || []).some((item) => ["PENDING", "RUNNING"].includes(item.status));
+  return {
+    canImport: Boolean(current.uploadFiles?.length) && !blocked && !current.aiBusy && !hasActiveJob && !current.dirty,
+    canRun: hasSeries && modelCanRun(model) && !blocked && !current.aiBusy && !hasActiveJob && !current.dirty,
+    canEdit: hasSeries && Boolean(objectId) && !blocked,
+    canCreateROI: hasSeries && !blocked && !current.dirty,
+    canExportAI: !blocked && result?.status === "COMPLETED",
+    result, hasActiveJob,
+  };
+}
+function syncWorkflow() {
+  const model = state.aiModels.find((item) => item.model_id === $("aiModelSelect").value);
+  const access = workflowAvailability(state, model);
+  $("importButton").disabled = !access.canImport;
+  $("runAIButton").disabled = !access.canRun;
+  $("runAIButton").textContent = state.aiBusy ? "AI đang xử lý…" : "Chạy AI segmentation";
+  $("aiModelSelect").disabled = Boolean(state.aiBusy || state.loadingSeries);
+  $("aiDevice").disabled = Boolean(state.aiBusy || state.loadingSeries);
+  $("exportAIButton").disabled = !access.canExportAI;
+  $("refreshAIResults").disabled = !state.seriesId || Boolean(state.loadingSeries);
+  for (const id of ["toolSelect", "windowLevel", "windowWidth", "applyWindow", "resetWL", "zoom", "zoomIn", "zoomOut", "resetView", "sliceSlider", "opacity"]) {
+    $(id).disabled = !state.seriesId || Boolean(state.loadingSeries);
+  }
+  $("showAI").disabled = !access.canExportAI;
+  for (const id of ["roiSelect", "segSelect", "editTarget"]) {
+    $(id).disabled = !state.seriesId || Boolean(state.loadingSeries || state.importing || state.savingMask || state.dirty);
+  }
+  $("newROIButton").disabled = !access.canCreateROI;
+  $("saveMaskButton").disabled = !access.canEdit || !state.dirty;
+  $("clearEditButton").disabled = !access.canEdit;
+  $("undoButton").disabled = !access.canEdit || !state.undo?.length;
+  $("redoButton").disabled = !access.canEdit || !state.redo?.length;
+  $("exportButton").disabled = !access.canEdit || Boolean(state.dirty);
+  const bounds = [$("lowerHU").value, $("upperHU").value];
+  $("runBaseline").disabled = !access.canCreateROI || !state.roiId ||
+    bounds.some((value) => value === "" || !Number.isFinite(Number(value))) || Number(bounds[0]) > Number(bounds[1]);
+  for (const button of document.querySelectorAll("[data-review]")) button.disabled = !access.canEdit || Boolean(state.dirty);
+  for (const button of document.querySelectorAll(".series-button")) {
+    button.disabled = Boolean(state.loadingSeries || state.importing || state.savingMask);
+    button.classList.toggle("selected", button.dataset.seriesId === state.seriesId);
+  }
+  let hint = "Chọn folder CT, sau đó nhấn Nạp & kiểm tra DICOM.";
+  if (state.importing) hint = "Đang nạp và kiểm tra DICOM. Chưa chạy AI.";
+  else if (state.loadingSeries) hint = "Đang mở series và kiểm tra thông tin ảnh…";
+  else if (state.aiBusy) hint = "AI đang xử lý. Bạn vẫn có thể xem các lát CT; không cần bấm chạy lại.";
+  else if (access.hasActiveJob) hint = "Có lượt AI đang xử lý. Bấm Cập nhật kết quả để kiểm tra; không chạy lặp.";
+  else if (state.dirty) hint = "Có thay đổi mask chưa lưu. Lưu revision hoặc Undo trước khi tiếp tục.";
+  else if (state.seriesId && !modelCanRun(model)) hint = "CT đã mở. Chọn model khả dụng để chạy AI.";
+  else if (access.result?.status === "COMPLETED") hint = "Kiểm tra mask trên từng lát, sau đó xuất kết quả AI.";
+  else if (state.seriesId) hint = "CT đã sẵn sàng. Nhấn Chạy AI segmentation ở bảng bên phải.";
+  else if (state.uploadFiles?.length) hint = "Đã chọn file. Nhấn Nạp & kiểm tra DICOM; kéo folder chưa phải import.";
+  $("workflowHint").textContent = hint;
+  const currentStep = state.seriesId ? (access.result?.status === "COMPLETED" && !state.aiBusy ? 3 : 2) : (state.uploadFiles?.length ? 1 : 0);
+  ["stepImport", "stepSeries", "stepAI", "stepResult"].forEach((id, index) => {
+    $(id).classList.toggle("active", index === currentStep);
+    $(id).classList.toggle("done", index < currentStep);
+  });
+  const measurement = access.result?.status === "COMPLETED" ? access.result.metadata : null;
+  $("aiVolume").textContent = Number.isFinite(measurement?.volume_ml) ? `${Number(measurement.volume_ml).toFixed(2)} mL` : "—";
+  $("aiElapsed").textContent = Number.isFinite(measurement?.job_processing_seconds)
+    ? `${measurement.device} · ${measurement.job_processing_seconds.toFixed(1)} s xử lý (chưa gồm import)`
+    : "Chưa có phép đo thời gian";
+  $("aiSummary").textContent = measurement
+    ? `${measurement.model_name || "AI"} · ${measurement.voxel_count} voxels · EXPERIMENTAL / PENDING REVIEW`
+    : "Chưa có kết quả hoàn tất được chọn. Không có phép đo để sử dụng.";
+  if (!state.aiBusy) {
+    $("aiStatus").textContent = state.aiError || (access.result?.status === "FAILED"
+      ? (access.result.metadata?.error_message || "AI thất bại. Chưa có mask hợp lệ.")
+      : access.hasActiveJob ? "AI đang xử lý; dùng Cập nhật kết quả để xem trạng thái."
+      : measurement ? "AI hoàn tất. Kiểm tra overlay trước khi sử dụng kết quả."
+      : state.modelError || (modelCanRun(model) ? "Model sẵn sàng — chờ series hoặc lệnh chạy AI." : "Chưa có model khả dụng."));
+  }
+}
 async function refreshModels() {
   try {
-    const data = await json("/models"); state.aiModels = data.items;
+    const data = await json("/models"); state.aiModels = data.items; state.modelError = null;
     const select = $("aiModelSelect"); select.replaceChildren(new Option("Select available model", ""));
     for (const model of state.aiModels) {
       const option = new Option(`${model.name} ${model.version} ? ${model.status}`, model.model_id);
-      option.disabled = model.status !== "AVAILABLE"; select.add(option);
+      option.disabled = !modelCanRun(model); select.add(option);
     }
-    const available = state.aiModels.filter((model) => model.status === "AVAILABLE");
+    const available = state.aiModels.filter(modelCanRun);
     if (!$("aiModelSelect").value && available.length === 1) $("aiModelSelect").value = available[0].model_id;
     const selected = available.find((model) => model.model_id === $("aiModelSelect").value);
     $("aiDevice").querySelector('option[value="cuda"]').disabled = !selected?.supported_devices.includes("cuda");
     if ($("aiDevice").value === "cuda" && !selected?.supported_devices.includes("cuda")) $("aiDevice").value = "cpu";
     $("runAIButton").disabled = !state.seriesId || !selected;
-    $("aiStatus").textContent = selected ? "Available model; output is pending human review." : "No available model weights registered.";
-  } catch (_) { $("aiStatus").textContent = "Model registry unavailable"; }
+    $("aiStatus").textContent = selected
+      ? (state.seriesId ? `${selected.status} model ready; output requires human review.` : "Model ready. Import a CT folder, then open a series to enable Run AI.")
+      : "No runnable local model weights registered.";
+  } catch (_) { state.aiModels = []; state.modelError = "Không kết nối được danh sách model. Thử tải lại trang."; }
+  syncWorkflow();
 }
 async function refreshStudies() {
   const list = $("studyList"); list.replaceChildren();
@@ -78,14 +169,19 @@ async function refreshStudies() {
     const seriesResponse = await json(`/studies/${idPath(study.id)}/series`);
     for (const series of seriesResponse.items) {
       const button = document.createElement("button"); button.className = "series-button";
+      button.dataset.seriesId = series.id;
       button.textContent = `CT • ${series.slice_count} slices • ${series.dimensions_xyz.join("×")}`;
       button.addEventListener("click", () => loadSeries(series.id)); card.append(button);
     }
     list.append(card);
   }
+  syncWorkflow();
 }
 async function loadSeries(seriesId) {
+  if (state.importing || state.savingMask) return toast("Chờ thao tác hiện tại hoàn tất trước khi mở series khác.");
   if (state.dirty && !window.confirm("Discard unsaved mask edits and open another series?")) return;
+  const loadToken = ++state.seriesLoadToken;
+  state.loadingSeries = true; syncWorkflow();
   try {
     const [series, geometry, slices, rois, segmentations, aiInferences] = await Promise.all([
       json(`/series/${idPath(seriesId)}`), json(`/series/${idPath(seriesId)}/geometry`),
@@ -93,7 +189,9 @@ async function loadSeries(seriesId) {
       json(`/series/${idPath(seriesId)}/rois`), json(`/series/${idPath(seriesId)}/segmentations`),
       json(`/series/${idPath(seriesId)}/ai-inferences`),
     ]);
+    if (loadToken !== state.seriesLoadToken) return;
     state.seriesId = seriesId; state.studyId = series.study_id; state.geometry = geometry;
+    state.aiError = null;
     state.overlayCache.clear(); state.baseCache.clear(); state.baseBitmap = null; state.baseCacheKey = null;
     [state.width, state.height, state.depth] = geometry.dimensions_xyz;
     state.z = 0; state.roiId = null; state.segmentationId = null;
@@ -107,8 +205,11 @@ async function loadSeries(seriesId) {
     }
     if (state.aiInferences.length) { state.aiInferenceId = state.aiInferences.at(-1).id; aiSelect.value = state.aiInferenceId; }
     $("exportAIButton").disabled = !state.aiInferenceId || state.aiInferences.at(-1)?.status !== "COMPLETED";
-    $("runAIButton").disabled = !state.seriesId || !state.aiModels.some((model) =>
-      model.status === "AVAILABLE" && model.model_id === $("aiModelSelect").value);
+    const selectedModel = state.aiModels.find((model) => model.model_id === $("aiModelSelect").value);
+    $("runAIButton").disabled = !modelCanRun(selectedModel);
+    $("aiStatus").textContent = modelCanRun(selectedModel)
+      ? `${selectedModel.status} model ready. Choose CPU or CUDA, then Run AI segmentation.`
+      : "Select a runnable local model to enable Run AI.";
     roiSelect.replaceChildren(new Option("Select ROI", "")); segSelect.replaceChildren(new Option("Select baseline", ""));
     for (const roi of rois.items) roiSelect.add(new Option(`ROI • rev ${roi.revision} • ${roi.metadata.draft ? "draft" : "saved"}`, roi.id));
     for (const seg of segmentations.items) segSelect.add(new Option(`Baseline • rev ${seg.revision} • ${seg.metadata.review_status}`, seg.id));
@@ -123,6 +224,7 @@ async function loadSeries(seriesId) {
     $("geometryStatus").textContent = `Geometry ${geometry.geometry_status} • HU ${geometry.hu_status}`;
     await loadObjectMask(); await render(); await refreshHistory();
   } catch (error) { toast(error.message); }
+  finally { if (loadToken === state.seriesLoadToken) { state.loadingSeries = false; syncWorkflow(); } }
 }
 async function loadObjectMask() {
   const objectId = activeObject();
@@ -154,6 +256,7 @@ function cachedPng(url) {
   return value;
 }
 async function render() {
+  syncWorkflow();
   if (!state.seriesId) return;
   const token = ++state.renderToken;
   try {
@@ -237,7 +340,7 @@ function fillPolygon(points, value) {
   state.dirty = true; state.polygon = []; render();
 }
 canvas.addEventListener("pointerdown", async (event) => {
-  if (!state.seriesId) return;
+  if (!state.seriesId || state.loadingSeries || state.importing || state.savingMask) return;
   if (event.button === 2) {
     event.preventDefault(); state.wlStart = [event.clientX, event.clientY,
       Number($("windowWidth").value) || 1500, Number($("windowLevel").value) || -500];
@@ -297,6 +400,7 @@ canvas.addEventListener("wheel", (event) => {
     applyCanvasSize();
     return;
   }
+  if (state.dirty) { toast("Save mask edits before changing slices."); return; }
   const now = performance.now(); if (now - state.lastWheelAt < 80) return;
   state.lastWheelAt = now; state.z = Math.max(0, Math.min(state.depth - 1, state.z + (event.deltaY < 0 ? 1 : -1)));
   $("sliceSlider").value = String(state.z); loadObjectMask().then(render);
@@ -309,19 +413,24 @@ shell.addEventListener("keydown", (event) => {
   else if (event.key === "Home") next = 0;
   else if (event.key === "End") next = state.depth - 1;
   else return;
-  event.preventDefault(); state.z = Math.max(0, Math.min(state.depth - 1, next));
+  event.preventDefault();
+  if (state.dirty) { toast("Save mask edits before changing slices."); return; }
+  state.z = Math.max(0, Math.min(state.depth - 1, next));
   $("sliceSlider").value = String(state.z); loadObjectMask().then(render);
 });
 $("toolSelect").addEventListener("change", () => { state.polygon = []; });
 $("sliceSlider").addEventListener("input", async () => {
+  if (state.dirty) { $("sliceSlider").value = String(state.z); toast("Save mask edits before changing slices."); return; }
   state.z = Number($("sliceSlider").value); await loadObjectMask(); await render();
 });
 $("roiSelect").addEventListener("change", async () => {
+  if (state.dirty) { $("roiSelect").value = state.roiId || ""; return toast("Save mask edits before selecting another mask."); }
   state.roiId = $("roiSelect").value || null;
   if (state.roiId) state.roiRevision = Number((await json(`/roi/${idPath(state.roiId)}`)).revision);
   if (state.objectType === "roi") await loadObjectMask(); await render(); await refreshHistory();
 });
 $("segSelect").addEventListener("change", async () => {
+  if (state.dirty) { $("segSelect").value = state.segmentationId || ""; return toast("Save mask edits before selecting another mask."); }
   state.segmentationId = $("segSelect").value || null;
   if (state.segmentationId) state.segmentationRevision = Number((await json(`/segmentations/${idPath(state.segmentationId)}`)).revision);
   if (state.objectType === "segmentation") await loadObjectMask(); await render(); await refreshHistory();
@@ -344,10 +453,11 @@ $("clearEditButton").addEventListener("click", () => {
 
 $("refreshButton").addEventListener("click", () => refreshStudies().catch((e) => toast(e.message)));
 function setUploadFiles(files) {
+  if (state.importing) return;
   state.uploadFiles = Array.from(files || []);
   const count = state.uploadFiles.length;
   $("fileCount").textContent = count ? count + " file" + (count === 1 ? "" : "s") + " selected" : "No files selected";
-  $("importButton").disabled = count === 0;
+  syncWorkflow();
 }
 $("dicomFiles").addEventListener("change", () => setUploadFiles($("dicomFiles").files));
 $("dicomFileFallback").addEventListener("change", () => setUploadFiles($("dicomFileFallback").files));
@@ -406,7 +516,10 @@ function uploadFolder(files) {
   });
 }
 $("importButton").addEventListener("click", async () => {
+  if (state.importing || state.aiBusy || state.loadingSeries || state.dirty ||
+      state.aiInferences.some((item) => ["PENDING", "RUNNING"].includes(item.status))) return;
   const files = state.uploadFiles; if (!files.length) return toast("Choose a folder or files first.");
+  state.importing = true; syncWorkflow();
   $("importButton").disabled = true; $("uploadProgress").hidden = false;
   $("uploadProgress").value = 0; $("importStatus").textContent = "Preparing local import...";
   try {
@@ -414,6 +527,7 @@ $("importButton").addEventListener("click", async () => {
     $("importStatus").textContent = "Received " + result.uploaded_file_count + "; valid " + result.valid_file_count + "; rejected " + result.rejected_file_count + ".";
     $("geometryStatus").textContent = "Imported " + result.valid_series_count + " valid series; " + result.rejected_file_count + " files rejected.";
     await refreshStudies();
+    state.importing = false;
     if (result.series.length === 1) await loadSeries(result.series[0].id);
     else if (result.series.length > 1) toast("Multiple valid series found. Select the intended series from Studies and series.");
     else toast("No valid CT series found. Review the import status.");
@@ -426,17 +540,18 @@ $("importButton").addEventListener("click", async () => {
       ? "Received " + details.uploaded_file_count + "; valid " + (details.valid_file_count || 0) + "; rejected " + (details.rejected_file_count ?? details.uploaded_file_count) + ". Issues: " + (Object.keys(details.issue_counts || {}).join(", ") || "no valid series")
       : error.message;
     toast(error.message);
-  } finally { $("importButton").disabled = state.uploadFiles.length === 0; }
+  } finally { state.importing = false; syncWorkflow(); }
 });
 $("aiModelSelect").addEventListener("change", () => {
   const model = state.aiModels.find((item) => item.model_id === $("aiModelSelect").value);
-  const available = model?.status === "AVAILABLE";
+  const available = modelCanRun(model);
   $("aiDevice").querySelector('option[value="cuda"]').disabled = !available || !model.supported_devices.includes("cuda");
   if ($("aiDevice").value === "cuda" && $("aiDevice").querySelector('option[value="cuda"]').disabled) $("aiDevice").value = "cpu";
   $("runAIButton").disabled = !state.seriesId || !available;
   $("aiStatus").textContent = model
     ? `${model.architecture} ${model.version} ? ${model.status} ? ${model.clinical_status}`
     : "No available model weights registered.";
+  syncWorkflow();
 });
 $("aiResultSelect").addEventListener("change", async () => {
   state.aiInferenceId = $("aiResultSelect").value || null;
@@ -444,12 +559,12 @@ $("aiResultSelect").addEventListener("change", async () => {
   $("exportAIButton").disabled = !item || item.status !== "COMPLETED";
   if (item?.status === "COMPLETED") {
     const m = item.metadata;
-    $("aiSummary").textContent = `${m.model_name} ${m.model_version} ? ${m.voxel_count} voxels ? ${m.volume_ml === null ? "volume unavailable" : `${Number(m.volume_ml).toFixed(4)} mL`} ? EXPERIMENTAL / PENDING REVIEW`;
+    $("aiSummary").textContent = `${m.model_name} ${m.model_version} • ${m.segmentation_type || "UNSPECIFIED"} • ${m.voxel_count} voxels • ${m.volume_ml === null ? "volume unavailable" : `${Number(m.volume_ml).toFixed(4)} mL`} • EXPERIMENTAL / PENDING REVIEW${aiTimingSummary(m)}`;
   } else { $("aiSummary").textContent = item ? `Inference ${item.status}` : "AI outputs remain experimental and require human review."; }
   await render();
 });
 async function pollAIInference(inferenceId) {
-  for (let attempt = 0; attempt < 600; attempt++) {
+  for (let attempt = 0; attempt < 3600; attempt++) {
     const item = await json(`/ai-inferences/${idPath(inferenceId)}`);
     $("aiStatus").textContent = `Inference ${item.status}`;
     if (item.status === "COMPLETED" || item.status === "FAILED") return item;
@@ -458,8 +573,13 @@ async function pollAIInference(inferenceId) {
   throw new Error("Inference status polling timed out; the job may still be running.");
 }
 $("runAIButton").addEventListener("click", async () => {
+  const selectedModel = state.aiModels.find((item) => item.model_id === $("aiModelSelect").value);
+  if (!workflowAvailability(state, selectedModel).canRun) return toast("Mở series, chọn model khả dụng và lưu mọi thay đổi trước khi chạy AI.");
   if (!state.seriesId) return toast("Select a CT series first.");
   const modelId = $("aiModelSelect").value;
+  const sourceSeriesId = state.seriesId;
+  state.aiError = null;
+  state.aiBusy = true; syncWorkflow();
   if (!modelId) return toast("No available model is selected.");
   $("runAIButton").disabled = true; $("aiProgress").hidden = false; $("aiProgress").removeAttribute("value");
   $("aiStatus").textContent = "Inference PENDING";
@@ -467,7 +587,13 @@ $("runAIButton").addEventListener("click", async () => {
     const started = await json(`/series/${idPath(state.seriesId)}/ai-inferences`, {method: "POST",
       headers: {"Content-Type": "application/json"},
       body: JSON.stringify({model_id: modelId, device: $("aiDevice").value, parameters: {}})});
+    if (state.seriesId === sourceSeriesId) {
+      state.aiInferences.push(started); state.aiInferenceId = started.id; syncWorkflow();
+    }
     const result = await pollAIInference(started.id);
+    if (state.seriesId !== sourceSeriesId) {
+      return toast("Inference belongs to the previous series. Open that series to review its result.");
+    }
     state.aiInferences = await json(`/series/${idPath(state.seriesId)}/ai-inferences`).then((data) => data.items);
     const select = $("aiResultSelect"); select.replaceChildren(new Option("Select AI result", ""));
     for (const item of state.aiInferences) select.add(new Option(`${item.metadata.model_name || item.model_id} ? ${item.status}`, item.id));
@@ -475,12 +601,26 @@ $("runAIButton").addEventListener("click", async () => {
     if (result.status === "COMPLETED") {
       const m = result.metadata;
       $("aiStatus").textContent = `Completed ? ${m.model_name} ${m.model_version} ? ${m.review_status}`;
-      $("aiSummary").textContent = `${m.voxel_count} voxels ? ${Number(m.volume_ml).toFixed(4)} mL ? EXPERIMENTAL / PENDING REVIEW`;
+      $("aiSummary").textContent = `${m.segmentation_type || "UNSPECIFIED"} • ${m.voxel_count} voxels • ${Number(m.volume_ml).toFixed(4)} mL • EXPERIMENTAL / PENDING REVIEW${aiTimingSummary(m)}`;
       $("exportAIButton").disabled = false;
     } else { $("aiStatus").textContent = result.metadata.error_message || "Inference failed."; }
     await render();
-  } catch (error) { $("aiStatus").textContent = error.message; toast(error.message); }
-  finally { $("aiProgress").hidden = true; await refreshModels(); }
+  } catch (error) { state.aiError = error.message; $("aiStatus").textContent = error.message; toast(error.message); }
+  finally { state.aiBusy = false; $("aiProgress").hidden = true; await refreshModels(); syncWorkflow(); }
+});
+$("refreshAIResults").addEventListener("click", async () => {
+  if (!state.seriesId || state.loadingSeries) return;
+  const series = state.seriesId;
+  try {
+    const data = await json(`/series/${idPath(series)}/ai-inferences`);
+    if (series !== state.seriesId) return;
+    state.aiInferences = data.items;
+    if (!data.items.some((item) => item.id === state.aiInferenceId)) state.aiInferenceId = data.items.at(-1)?.id || null;
+    const select = $("aiResultSelect"); select.replaceChildren(new Option("Chọn kết quả AI", ""));
+    for (const item of data.items) select.add(new Option(`${item.metadata.model_name || item.model_id} · ${item.status}`, item.id));
+    select.value = state.aiInferenceId || ""; state.aiError = null;
+    syncWorkflow(); await render();
+  } catch (error) { toast(error.message); }
 });
 $("exportAIButton").addEventListener("click", async () => {
   if (!state.aiInferenceId) return toast("Select a completed AI inference first.");
@@ -492,13 +632,16 @@ $("exportAIButton").addEventListener("click", async () => {
 });
 
 $("newROIButton").addEventListener("click", async () => {
+  if (state.dirty || state.savingMask || state.loadingSeries || state.importing) return toast("Lưu thay đổi hiện tại trước khi tạo ROI mới.");
   if (!state.seriesId) return toast("Select a series first.");
+  state.savingMask = true; syncWorkflow();
   try { const result = await json(`/series/${idPath(state.seriesId)}/roi`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({})});
     state.roiId = result.id; state.roiRevision = result.revision; state.objectType = "roi"; $("editTarget").value = "roi";
     $("roiSelect").add(new Option(`ROI • rev ${result.revision} • draft`, result.id)); $("roiSelect").value = result.id;
     state.overlayCache.clear();
     await loadObjectMask(); await render(); await refreshHistory(); toast("Manual ROI draft created; protocol remains unverified."); }
   catch (error) { toast(error.message); }
+  finally { state.savingMask = false; syncWorkflow(); }
 });
 function packBits(bits) {
   const packed = new Uint8Array(Math.ceil(bits.length / 8));
@@ -507,20 +650,25 @@ function packBits(bits) {
   return btoa(binary);
 }
 $("saveMaskButton").addEventListener("click", async () => {
+  if (state.savingMask) return;
   const objectId = activeObject(); if (!objectId || !state.dirty) return toast("There are no mask edits to save.");
   const kind = state.objectType === "roi" ? "roi" : `segmentations/${idPath(state.segmentationId)}/mask`;
   const path = state.objectType === "roi" ? `/roi/${idPath(objectId)}` : `/${kind}`;
+  state.savingMask = true; syncWorkflow();
   try {
     const result = await json(path, {method: "PUT", headers: {"Content-Type": "application/json"},
       body: JSON.stringify({expected_revision: activeRevision(), slices: [{z_index: state.z, packed_bits_base64: packBits(state.mask)}]})});
     setActiveRevision(result.revision); state.dirty = false; state.overlayCache.clear();
     await render(); await refreshHistory(); toast(`Saved immutable revision ${result.revision}.`);
   } catch (error) { toast(error.message); }
+  finally { state.savingMask = false; syncWorkflow(); }
 });
 $("runBaseline").addEventListener("click", async () => {
+  if (state.savingMask || state.dirty || state.loadingSeries || state.importing) return;
   if (!state.seriesId || !state.roiId) return toast("Create a non-empty manual ROI first.");
   const lower = Number($("lowerHU").value), upper = Number($("upperHU").value);
   if ($("lowerHU").value === "" || $("upperHU").value === "" || !Number.isFinite(lower) || !Number.isFinite(upper)) return toast("Both HU bounds must be supplied explicitly.");
+  state.savingMask = true; syncWorkflow();
   try { const result = await json(`/series/${idPath(state.seriesId)}/segmentations`, {method: "POST", headers: {"Content-Type": "application/json"},
     body: JSON.stringify({roi_id: state.roiId, lower_hu: lower, upper_hu: upper, postprocessing: $("postprocessing").value, iterations: 1})});
     state.segmentationId = result.id; state.segmentationRevision = result.revision; state.overlayCache.clear();
@@ -529,13 +677,18 @@ $("runBaseline").addEventListener("click", async () => {
     state.objectType = "segmentation"; $("editTarget").value = "segmentation"; await loadObjectMask(); await render(); await refreshHistory();
     toast("Experimental baseline created; it is not a validated EAT segmentation."); }
   catch (error) { toast(error.message); }
+  finally { state.savingMask = false; syncWorkflow(); }
 });
 $("editTarget").addEventListener("change", async () => {
-  if (state.objectType === "segmentation" && !state.segmentationId) { state.objectType = "roi"; $("editTarget").value = "roi"; return toast("No baseline segmentation exists yet."); }
+  if (state.dirty) { $("editTarget").value = state.objectType; return toast("Save mask edits before changing edit target."); }
+  const selected = $("editTarget").value;
+  if (selected === "segmentation" && !state.segmentationId) { $("editTarget").value = state.objectType; return toast("No baseline segmentation exists yet."); }
+  state.objectType = selected;
   await loadObjectMask(); await render();
 });
 async function refreshHistory() {
   const list = $("historyList"); list.replaceChildren();
+  $("reviewState").textContent = "Expert: UNVERIFIED · Clinical: NOT_VALIDATED";
   const objectId = activeObject(); if (!objectId) return;
   try {
     const kind = state.objectType === "roi" ? "roi" : "segmentations";
@@ -565,4 +718,5 @@ $("exportButton").addEventListener("click", async () => {
   catch (error) { toast(error.message); }
 });
 
-checkHealth(); refreshStudies().catch(() => {}); refreshModels();
+for (const id of ["lowerHU", "upperHU"]) $(id).addEventListener("input", syncWorkflow);
+syncWorkflow(); checkHealth(); refreshStudies().catch(() => {}); refreshModels();

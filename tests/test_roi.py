@@ -1,3 +1,5 @@
+import json
+
 import numpy as np
 import pytest
 import SimpleITK as sitk
@@ -99,3 +101,13 @@ def test_protocol_defaults_unverified_and_verification_requires_evidence():
     assert protocol.status is ProtocolStatus.UNVERIFIED
     with pytest.raises(ValueError, match="authorized approval"):
         ROIProtocol("eat-v2", "EAT ROI", "2.0", status=ProtocolStatus.VERIFIED)
+
+
+def test_roi_rejects_tampered_geometry_metadata(tmp_path):
+    image = synthetic_image()
+    _, path = save_roi(synthetic_roi(image), tmp_path, reference_image=image)
+    data = json.loads(path.read_text())
+    data["origin_mm"] = [100, 200, 300]
+    path.write_text(json.dumps(data))
+    with pytest.raises(ValueError, match="physical geometry"):
+        load_roi(path, reference_image=image)

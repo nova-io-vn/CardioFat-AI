@@ -162,6 +162,15 @@ class CardioFatDesktop:
         self.canvas.bind("<B1-Motion>", self.on_drag)
         self.canvas.bind("<ButtonRelease-1>", self.on_release)
         self.canvas.bind("<Double-Button-1>", self.on_double_click)
+        self.canvas.bind("<MouseWheel>", self.on_wheel)
+        self.canvas.bind("<Up>", lambda _: self.navigate_slice(self.z + 1))
+        self.canvas.bind("<Down>", lambda _: self.navigate_slice(self.z - 1))
+        self.canvas.bind("<Home>", lambda _: self.navigate_slice(0))
+        self.canvas.bind("<End>", lambda _: self.navigate_slice(self.depth - 1))
+        self.canvas.bind("<ButtonPress-2>", lambda e: self.canvas.scan_mark(e.x, e.y))
+        self.canvas.bind("<B2-Motion>", lambda e: self.canvas.scan_dragto(e.x, e.y, gain=1))
+        self.canvas.bind("<ButtonPress-3>", self.start_window_drag)
+        self.canvas.bind("<B3-Motion>", self.drag_window)
         self.probe_text = tk.StringVar(value="HU probe: select a pixel with HU probe tool")
         ttk.Label(main, textvariable=self.probe_text).pack(fill="x", pady=4)
 
@@ -321,6 +330,9 @@ class CardioFatDesktop:
         self.load_series(values[1])
 
     def load_series(self, series_id: str) -> None:
+        if self.dirty:
+            self.probe_text.set("Save mask edits before selecting another series")
+            return
         try:
             self.get_json(f"/series/{series_id}")
             self.geometry = self.get_json(f"/series/{series_id}/geometry")
@@ -340,7 +352,42 @@ class CardioFatDesktop:
 
     def on_slice(self, value: str) -> None:
         if self.series_id:
+            if self.dirty:
+                self.slice_slider.set(self.z)
+                self.probe_text.set("Save mask edits before changing slices")
+                return
             self.z = int(float(value)); self.load_active_mask(); self.render()
+
+    def navigate_slice(self, index: int) -> str:
+        if self.series_id and not self.dirty:
+            self.slice_slider.set(max(0, min(self.depth - 1, index)))
+        elif self.dirty:
+            self.probe_text.set("Save mask edits before changing slices")
+        return "break"
+
+    def on_wheel(self, event) -> str:
+        if event.state & 0x0004:
+            current = float(self.zoom.get().rstrip("%"))
+            factor = 1.12 if event.delta > 0 else 1 / 1.12
+            self.zoom.set(f"{max(50, min(500, current * factor)):.1f}%")
+            self.render()
+            return "break"
+        return self.navigate_slice(self.z + (1 if event.delta > 0 else -1))
+
+    def start_window_drag(self, event) -> None:
+        try:
+            self._window_drag = (event.x, event.y, float(self.window_width.get()),
+                                 float(self.window_level.get()))
+        except ValueError:
+            self.probe_text.set("Window parameters must be numeric")
+
+    def drag_window(self, event) -> None:
+        start = getattr(self, "_window_drag", None)
+        if start is None or not self.series_id:
+            return
+        self.window_width.set(str(max(1, min(10000, start[2] + 4 * (event.x - start[0])))))
+        self.window_level.set(str(max(-10000, min(10000, start[3] - 4 * (event.y - start[1])))))
+        self.render()
 
     def reset_view(self) -> None:
         self.zoom.set("100%")
@@ -372,10 +419,16 @@ class CardioFatDesktop:
             self.status.set("Could not list saved ROI or baseline revisions")
 
     def select_roi(self, _event=None) -> None:
+        if self.dirty:
+            self.probe_text.set("Save mask edits before selecting another mask")
+            return
         self.roi_id = self.roi_lookup.get(self.roi_choice.get())
         self.object_type.set("roi"); self.load_active_mask(); self.refresh_history(); self.render()
 
     def select_segmentation(self, _event=None) -> None:
+        if self.dirty:
+            self.probe_text.set("Save mask edits before selecting another mask")
+            return
         self.segmentation_id = self.segmentation_lookup.get(self.seg_choice.get())
         self.object_type.set("segmentation"); self.load_active_mask(); self.refresh_history(); self.render()
 
@@ -439,6 +492,7 @@ class CardioFatDesktop:
                                spacing_x_mm=spacing_x, spacing_y_mm=spacing_y, zoom=self.scale)
 
     def on_press(self, event) -> None:
+        self.canvas.focus_set()
         if not self.series_id:
             return
         tool = self.tool.get()

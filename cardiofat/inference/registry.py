@@ -91,7 +91,7 @@ class ModelRegistry:
             raise ModelRegistryError("Weight path escapes the configured model root")
         if not candidate.is_file():
             raise ModelRegistryError("Model weight file is unavailable")
-        if require_checksum:
+        if require_checksum or metadata.weight_sha256:
             if not metadata.weight_sha256:
                 raise ModelRegistryError("Model weight checksum is missing")
             digest = hashlib.sha256()

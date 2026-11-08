@@ -1,0 +1,36 @@
+{
+  "timestamp_utc": "2026-11-08T02:14:14.804605+00:00",
+  "fixture": "SYNTHETIC_NOT_PATIENT_CT",
+  "shape_zyx": [
+    48,
+    512,
+    512
+  ],
+  "spacing_xyz_mm": [
+    0.3515625,
+    0.3515625,
+    3.0
+  ],
+  "torch": "2.14.1+cu130",
+  "cuda_build": "13.0",
+  "device": "cuda",
+  "gpu": "NVIDIA GeForce GTX 1650 Ti",
+  "model_load_and_integrity_seconds": 36.64235839999992,
+  "runs": [
+    {
+      "run": 1,
+      "inference_and_quantification_seconds": 44.33243930000026,
+      "volume_ml": 379.37900390625,
+      "geometry_check": "PASSED"
+    },
+    {
+      "run": 2,
+      "inference_and_quantification_seconds": 39.530426400000124,
+      "volume_ml": 379.37900390625,
+      "geometry_check": "PASSED"
+    }
+  ],
+  "peak_cuda_allocated_mib": 1393.99755859375,
+  "clinical_status": "NOT_VALIDATED",
+  "scope": "Excludes DICOM import, queue, persistence, rendering; synthetic geometry only, not accuracy"
+}

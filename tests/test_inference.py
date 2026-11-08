@@ -61,6 +61,7 @@ def metadata(*, status: ModelStatus = ModelStatus.EXPERIMENTAL,
     return ModelMetadata(
         model_id=model_id, name="Synthetic test adapter", version="0.0-test",
         architecture="DeterministicMock3D", output_labels=(0, 1), target_label=1,
+        segmentation_type="SYNTHETIC",
         status=status, supported_devices=devices, **kwargs,
     )
 
@@ -76,6 +77,7 @@ def test_inference_preserves_hu_geometry_and_physical_quantification():
     )
     assert np.array_equal(adapter.seen, source)
     assert result.status.value == "COMPLETED"
+    assert result.metadata["segmentation_type"] == "SYNTHETIC"
     assert result.metadata["hu_rescale_applied_in_inference"] is False
     assert result.metadata["output_validation_status"] == "PASSED"
     assert result.metadata["review_status"] == "PENDING_REVIEW"
@@ -197,6 +199,8 @@ def test_ai_inference_api_runs_in_background_persists_overlay_and_exports(tmp_pa
             time.sleep(0.02)
         assert completed["status"] == "COMPLETED", completed
         assert completed["metadata"]["volume_ml"] is not None
+        assert completed["metadata"]["job_processing_seconds"] >= 0
+        assert completed["metadata"]["inference_and_quantification_seconds"] >= 0
         assert completed["metadata"]["clinical_status"] == "NOT_VALIDATED"
         assert completed["metadata"]["hu_rescale_applied_in_inference"] is False
         overlay = client.get(f"/api/v1/ai-inferences/{inference_id}/mask.png?slice_index=0")

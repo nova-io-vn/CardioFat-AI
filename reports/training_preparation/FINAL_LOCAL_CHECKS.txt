@@ -1,0 +1,19 @@
+Local integration verification (2026-11-07)
+.venv\Scripts\python.exe -m pytest -q
+141 passed, 0 failed, 0 skipped; 3 SWIG DeprecationWarnings; 22.12 seconds.
+.venv\Scripts\python.exe -m pip check
+No broken requirements found.
+.venv\Scripts\python.exe -m ruff check .
+All checks passed.
+.venv\Scripts\python.exe -m compileall -q cardiofat backend clients scripts tests
+Exit 0.
+node --check clients/web/assets/app.js
+Exit 0.
+node tests/test_web_rendering.cjs
+3 functional groups passed (experimental model eligibility, overlay compositing, dirty edit target preservation).
+git diff --check
+Exit 0; existing LF/CRLF notices only.
+Real CPU inference and FastAPI smoke: see LOCAL_CPU_SMOKE_QA.json and LOCAL_API_INTEGRATION_QA.json.
+Web visual AI verification: BLOCKED by Computer Use URL-policy detection; no further UI actions performed.
+Desktop AI visual verification: NOT_TESTED.
+No commit or push. Original medical data unchanged.

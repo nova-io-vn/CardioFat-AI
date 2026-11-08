@@ -304,3 +304,60 @@ real DICOM in this phase, reviewed by a clinician, or clinically validated.
 The workflow's `ACCEPT` action means acceptance for workflow use only; expert
 verification remains `UNVERIFIED` and clinical status remains
 `NOT_VALIDATED`. The prototype does not support DICOM SEG export.
+
+### Current annotation and model preparation status
+
+The owner reports physician confirmation of the existing annotations. Technical label decoding and image-to-DICOM mapping remain pending: sampled BMPs contain mixed colors, so the pipeline refuses automatic pure-channel decoding. This updates the historical UNKNOWN findings above without asserting that training is ready.
+
+Offline nnU-Net export tooling is available in `cardiofat.training.preparation` and `scripts/prepare_training_dataset.py`. It requires approved HU/mask pairs, mapping/protocol evidence and explicit patient partitions; writes outside the repository and does not train or upload. See [training and Colab readiness](docs/training/TRAINING_READINESS_AND_COLAB.md). No local dependency installation or pretrained weight acquisition occurred.
+
+Additional checks: `node tests/test_web_rendering.cjs` exercises edited-overlay compositing and edit-target state. Desktop now supports wheel/keyboard slice navigation, middle-button pan, Ctrl-wheel zoom and right-drag display W/L; these additions require visual acceptance testing. Web/Desktop prevent slice changes while mask edits remain unsaved.
+
+### Verified-mapping partial-label Visual Lab pilot
+
+Four cases / 166 slices have a private derived research export with exact intensity-verified integer translations. Mixed-color red-bearing pixels are ignored in training, not forced to EAT/background. Five valid-UID series remain excluded for correspondence problems and 498 invalid-UID instances were not repaired. No medical images were added to Git. See [pilot QA and split report](reports/training_preparation/VISUAL_LAB_PILOT_REPORT.md). The 2/1/1 patient split is a small feasibility pilot, not a clinical benchmark. No model has been trained.
+
+Reproduction tools: `scripts/build_visual_lab_pilot.py` requires `--allow-verified-integer-translation`; `scripts/finalize_visual_lab_research.py` requires `--accept-research-ignore-policy-v1`. Both write a new dataset outside the repository. Use reviewed source data only; flags acknowledge the recorded research policy, not clinical validation.
+
+## Current full-data recovery status (2026-11-07)
+
+This update supersedes the four-case training pilot above. All 878 original DICOM instances now have separate technical copies with internal UIDs and 20 validated HU volumes; originals retain their original metadata, including malformed UIDs. Ten cases / 419 CT slices have partial masks with 391 technically verified annotation planes; 28 entire slices, mixed red-bearing boundaries and uncovered translated bitmap margins are ignore=2. Ten other cases / 459 slices await reliable correspondence. GroundTruth-FatRange and HigherRange were inventoried, not accepted as independent reference labels by this recovery.
+
+The old Dataset501 four-case export is superseded for training because translated footprint margins were not explicitly ignored. No training used that export. Source PatientID grouping is recorded privately, not independently adjudicated patient identity. The owner reports physician acceptance; transformed-overlay and complete anatomical coverage review remain pending. No clinical validation or dense full-volume benchmark eligibility is claimed.
+
+The owner chose to recover more data before choosing a split: no new split, training or upload was performed. See [full normalization report](reports/training_preparation/FULL_DATA_NORMALIZATION_REPORT.md) and its redacted QA JSON. Private HU/mask derivatives and source maps remain outside Git.
+
+## Approved 6/2/2 handoff (2026-11-07)
+
+After additional recovery diagnostics, the owner explicitly approved 6 training / 2 validation / 2 independent test cases. This supersedes the earlier split deferral. A fresh private Dataset502_CardioFatPartialV2 export contains 10 cases / 419 CT slices / 391 matched annotation planes with explicit ignore=2. Ten unresolved cases remain excluded; no unknown voxel became a negative label. All NIfTI voxel/grid read-backs passed. The independent test has only partial references; it is not a dense full-volume EAT benchmark.
+
+An allowlisted Colab development bundle contains only the 8 training/validation cases, dataset.json, fixed fold-0 splits and a checksum manifest. No original DICOM/BMP, holdout images/labels or private source mapping is included. Local creation of this bundle does not authorize cloud transfer. The notebook checks the frozen manifest, files, geometry, GPU and installed ignore-label behavior before planning. Installation, preprocessing and training have separate explicit start controls. No package was installed locally and no training/upload occurred.
+
+Experiment: EXP-NNUNET2D-20261107-001, PLANNED. The local PyTorch build is CPU-only. Colab GPU connection, exact cloud-destination authorization, runtime dependency checks and training budget remain pending. See [Colab preparation report](reports/training_preparation/COLAB_PREPARATION_REPORT.md). Clinical validation remains NOT_VALIDATED.
+
+
+### Completed Colab pilot and local experimental inference
+
+The authorized 20-epoch T4 pilot completed. Partial-reference validation (2 development cases): Dice 0.82448, IoU 0.70426; independent test NOT_RUN, clinical status NOT_VALIDATED. Artifact checksums and both checkpoints were verified.
+
+The existing Windows environment now includes the pinned optional dependencies in `requirements-nnunet.txt`; PyTorch remains CPU-only. The operator-owned `%LOCALAPPDATA%/CardioFatAI/model_config.json` registers the private checkpoint without putting weights into Git. Alternatively set `CARDIOFAT_MODEL_CONFIG` to an explicit local registration JSON. Missing registration leaves the registry empty; no download occurs.
+
+Run `.venv\Scripts\python.exe -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8879`, open `http://127.0.0.1:8879`, select a valid imported series, then the EXPERIMENTAL model and CPU under Run AI. Inference runs in the background. Output requires human review. Native Tkinter AI controls have not been added or verified; the Web viewer is the tested integration surface.
+
+See [training and integration evidence](reports/training_preparation/PILOT20_TRAINING_AND_INTEGRATION_REPORT.md). Earlier preparation sections describe historical checkpoints and are superseded by this completion update.
+
+### Local testing guide (2026-11-08)
+
+After model relocation, fresh backend checks returned health 200 and registered the CPU pilot model. See [local startup and manual test checklist](docs/training/LOCAL_APPLICATION_TEST_GUIDE.md). Backend/CPU technical verification does not establish interactive Web/Desktop QA or clinical accuracy. Updated [VAMIN abstract](docs/VAMIM/CARDIOFAT_AI_ABSTRACT_DRAFT.md): 39-word summary and 255-word abstract; development partial-reference metrics are clearly distinguished from held-out/clinical validation.
+
+### Local CUDA inference (2026-11-08)
+
+For the viewer buttons and import-to-AI steps, see [Web buttons quick guide](docs/training/WEB_BUTTONS_QUICK_GUIDE.md). The series-opening gate now permits runnable EXPERIMENTAL models consistently; Ctrl+F5 loads the corrected frontend.
+
+The local GTX 1650 Ti (4 GB) is now supported with torch 2.14.1+cu130 and torchvision 0.29.1+cu130 from the official CUDA 13.0 wheel index. The previous CPU-only environment description is historical. `requirements-gpu.txt` records the optional runtime. The registry advertises CUDA only when PyTorch detects it; the viewer prefers CUDA when available. Restart the backend and refresh the browser after this change.
+
+See [Vietnamese GPU usage guide](docs/training/GPU_USAGE_GUIDE.md) and [measured verification report](reports/training_preparation/GPU_ENABLEMENT_REPORT_20261108.md). GPU inference remains EXPERIMENTAL. Timing is measured per job, with import/queue/render excluded. No model training or weights change occurred.
+
+### Web workflow refresh (2026-11-08)
+
+The Web workspace follows Import CT → Open series → Run AI → Review/export. ROI/baseline tools are retained under the advanced disclosure. Buttons now share workflow guards for loading/importing, active AI jobs, dirty masks and save operations. See [updated button guide](docs/training/WEB_BUTTONS_QUICK_GUIDE.md) and [verification scope](reports/training_preparation/WEB_UX_REDESIGN_20261108.md). Ctrl+F5 loads the updated HTML/CSS/JavaScript; no dependency installation or model retraining is needed.

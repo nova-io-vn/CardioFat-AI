@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ipaddress
 import logging
+import os
 import uuid
 from pathlib import Path
 from typing import Annotated
@@ -18,6 +19,7 @@ from fastapi.staticfiles import StaticFiles
 
 from cardiofat.inference.registry import ModelRegistry
 
+from .body_limit import RequestBodyLimit
 from .inference_manager import InferenceJobManager
 from .repository import Repository
 from .schemas import (
@@ -57,7 +59,8 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def create_app(storage_root: str | Path | None = None, *, max_upload_bytes: int = MAX_UPLOAD_BYTES,
                max_upload_files: int = MAX_UPLOAD_FILES,
-               model_registry: ModelRegistry | None = None) -> FastAPI:
+               model_registry: ModelRegistry | None = None,
+               model_config_path: str | Path | None = None) -> FastAPI:
     """Build an API app; tests can inject an isolated temporary storage root."""
     app = FastAPI(
         title="CardioFat AI Local API",
@@ -69,6 +72,15 @@ def create_app(storage_root: str | Path | None = None, *, max_upload_bytes: int 
         openapi_url="/api/openapi.json",
     )
     app.state.repository = Repository(storage_root or STORAGE_DIR)
+    if model_registry is None:
+        configured = model_config_path or os.environ.get("CARDIOFAT_MODEL_CONFIG")
+        candidate = Path(configured) if configured else app.state.repository.root / "model_config.json"
+        if configured or candidate.is_file():
+            from cardiofat.inference.local_model import registry_from_config
+
+            model_registry = registry_from_config(candidate)
+    # Allow bounded multipart headers in addition to the configured file-byte budget.
+    app.add_middleware(RequestBodyLimit, max_bytes=max_upload_bytes + 1024 * 1024)
     app.state.max_upload_bytes = max_upload_bytes
     app.state.max_upload_files = max_upload_files
     app.state.inference_manager = InferenceJobManager(app.state.repository, model_registry)
