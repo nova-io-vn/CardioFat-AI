@@ -1,0 +1,224 @@
+{
+  "version": "visual-lab-full-partial-v2",
+  "source_dicom_files": 878,
+  "technical_series_valid": 20,
+  "source_categories": {
+    "Dicom-Originals": 878,
+    "FatImages": 926,
+    "GroundTruth-CombinedRange": 849,
+    "GroundTruth-HigherRange": 849,
+    "GroundTruth-FatRange": 844
+  },
+  "cases": [
+    {
+      "case_id": "vl-full-001",
+      "status": "NO_EXACT_TRANSLATION_ANCHOR",
+      "source_slice_count": 48
+    },
+    {
+      "case_id": "vl-full-002",
+      "status": "NO_EXACT_TRANSLATION_ANCHOR",
+      "source_slice_count": 48
+    },
+    {
+      "case_id": "vl-full-003",
+      "status": "NO_EXACT_TRANSLATION_ANCHOR",
+      "source_slice_count": 36
+    },
+    {
+      "case_id": "vl-full-004",
+      "status": "RESEARCH_PARTIAL_LABELS_READY",
+      "source_slice_count": 48,
+      "matched_slices": 43,
+      "ignored_entire_slices": 5,
+      "geometry_readback": "PASSED",
+      "foreground_voxels": 172344,
+      "ignore_voxels": 1606998,
+      "total_voxels": 12582912,
+      "annotated_foreground_volume_ml": 65.33114611816406,
+      "full_volume_reference_eligible": false
+    },
+    {
+      "case_id": "vl-full-005",
+      "status": "RESEARCH_PARTIAL_LABELS_READY",
+      "source_slice_count": 43,
+      "matched_slices": 41,
+      "ignored_entire_slices": 2,
+      "geometry_readback": "PASSED",
+      "foreground_voxels": 106740,
+      "ignore_voxels": 1752927,
+      "total_voxels": 11272192,
+      "annotated_foreground_volume_ml": 39.577972412109375,
+      "full_volume_reference_eligible": false
+    },
+    {
+      "case_id": "vl-full-006",
+      "status": "RESEARCH_PARTIAL_LABELS_READY",
+      "source_slice_count": 41,
+      "matched_slices": 40,
+      "ignored_entire_slices": 1,
+      "geometry_readback": "PASSED",
+      "foreground_voxels": 113983,
+      "ignore_voxels": 845738,
+      "total_voxels": 10747904,
+      "annotated_foreground_volume_ml": 42.26359405517578,
+      "full_volume_reference_eligible": false
+    },
+    {
+      "case_id": "vl-full-007",
+      "status": "NO_EXACT_TRANSLATION_ANCHOR",
+      "source_slice_count": 54
+    },
+    {
+      "case_id": "vl-full-008",
+      "status": "NO_EXACT_TRANSLATION_ANCHOR",
+      "source_slice_count": 42
+    },
+    {
+      "case_id": "vl-full-009",
+      "status": "RESEARCH_PARTIAL_LABELS_READY",
+      "source_slice_count": 42,
+      "matched_slices": 38,
+      "ignored_entire_slices": 4,
+      "geometry_readback": "PASSED",
+      "foreground_voxels": 285137,
+      "ignore_voxels": 1373045,
+      "total_voxels": 11010048,
+      "annotated_foreground_volume_ml": 105.72554168701171,
+      "full_volume_reference_eligible": false
+    },
+    {
+      "case_id": "vl-full-010",
+      "status": "RESEARCH_PARTIAL_LABELS_READY",
+      "source_slice_count": 43,
+      "matched_slices": 35,
+      "ignored_entire_slices": 8,
+      "geometry_readback": "PASSED",
+      "foreground_voxels": 439221,
+      "ignore_voxels": 2795032,
+      "total_voxels": 11272192,
+      "annotated_foreground_volume_ml": 162.8581283569336,
+      "full_volume_reference_eligible": false
+    },
+    {
+      "case_id": "vl-full-011",
+      "status": "RESEARCH_PARTIAL_LABELS_READY",
+      "source_slice_count": 43,
+      "matched_slices": 42,
+      "ignored_entire_slices": 1,
+      "geometry_readback": "PASSED",
+      "foreground_voxels": 238810,
+      "ignore_voxels": 898460,
+      "total_voxels": 11272192,
+      "annotated_foreground_volume_ml": 88.54801940917969,
+      "full_volume_reference_eligible": false
+    },
+    {
+      "case_id": "vl-full-012",
+      "status": "RESEARCH_PARTIAL_LABELS_READY",
+      "source_slice_count": 41,
+      "matched_slices": 38,
+      "ignored_entire_slices": 3,
+      "geometry_readback": "PASSED",
+      "foreground_voxels": 211459,
+      "ignore_voxels": 1752999,
+      "total_voxels": 10747904,
+      "annotated_foreground_volume_ml": 78.40658111572266,
+      "full_volume_reference_eligible": false
+    },
+    {
+      "case_id": "vl-full-013",
+      "status": "RESEARCH_PARTIAL_LABELS_READY",
+      "source_slice_count": 41,
+      "matched_slices": 38,
+      "ignored_entire_slices": 3,
+      "geometry_readback": "PASSED",
+      "foreground_voxels": 236995,
+      "ignore_voxels": 1792411,
+      "total_voxels": 10747904,
+      "annotated_foreground_volume_ml": 87.87503814697266,
+      "full_volume_reference_eligible": false
+    },
+    {
+      "case_id": "vl-full-014",
+      "status": "NO_EXACT_TRANSLATION_ANCHOR",
+      "source_slice_count": 42
+    },
+    {
+      "case_id": "vl-full-015",
+      "status": "NO_EXACT_TRANSLATION_ANCHOR",
+      "source_slice_count": 45
+    },
+    {
+      "case_id": "vl-full-016",
+      "status": "NO_EXACT_TRANSLATION_ANCHOR",
+      "source_slice_count": 42
+    },
+    {
+      "case_id": "vl-full-017",
+      "status": "RESEARCH_PARTIAL_LABELS_READY",
+      "source_slice_count": 36,
+      "matched_slices": 36,
+      "ignored_entire_slices": 0,
+      "geometry_readback": "PASSED",
+      "foreground_voxels": 142067,
+      "ignore_voxels": 1034456,
+      "total_voxels": 9437184,
+      "annotated_foreground_volume_ml": 50.3616416015625,
+      "full_volume_reference_eligible": false
+    },
+    {
+      "case_id": "vl-full-018",
+      "status": "NO_EXACT_TRANSLATION_ANCHOR",
+      "source_slice_count": 54
+    },
+    {
+      "case_id": "vl-full-019",
+      "status": "NO_EXACT_TRANSLATION_ANCHOR",
+      "source_slice_count": 48
+    },
+    {
+      "case_id": "vl-full-020",
+      "status": "RESEARCH_PARTIAL_LABELS_READY",
+      "source_slice_count": 41,
+      "matched_slices": 40,
+      "ignored_entire_slices": 1,
+      "geometry_readback": "PASSED",
+      "foreground_voxels": 239214,
+      "ignore_voxels": 2007747,
+      "total_voxels": 10747904,
+      "annotated_foreground_volume_ml": 88.69781799316407,
+      "full_volume_reference_eligible": false
+    }
+  ],
+  "ready_partial_cases": 10,
+  "matched_annotated_slices": 391,
+  "fully_ignored_slices_in_ready_cases": 28,
+  "split_status": "NOT_CREATED_OWNER_REQUESTED_MORE_RECOVERY",
+  "training_executed": false,
+  "external_upload": false,
+  "clinical_status": "NOT_VALIDATED",
+  "hu_export_verified_cases": 20,
+  "hu_export_refused_cases": 0,
+  "bmp_reread": {
+    "files": 3468,
+    "corrupted": 0,
+    "constant_or_empty": 0,
+    "all_dimensions_xy": [
+      512,
+      512
+    ],
+    "physical_alignment_established_by_dimensions": false
+  },
+  "remaining_case_diagnostics": {
+    "cross_folder_fat_probes_per_unresolved_case": 3,
+    "target_ct_slices": 878,
+    "exact_hits": 0,
+    "dihedral_first_fat_variants": 7,
+    "exact_dihedral_hits": 0,
+    "direct_color_probes_per_unresolved_case": 9,
+    "exact_color_hits": 0,
+    "diagnostic_transforms_applied": false,
+    "exhaustive_affine_search": false
+  }
+}

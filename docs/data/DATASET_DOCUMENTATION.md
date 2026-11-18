@@ -1,5 +1,31 @@
 # DATASET DOCUMENTATION — CardioFat AI
 
+## Additional authorized import check: Diastolic1 (2026-11-17)
+
+The user requested inspection of `datasets/archive/Diastolic1`. Read-only source
+inspection found **188 files**, 99,193,414 bytes, all readable single-frame CT
+DICOM; one valid Study/Series group, no duplicate SOP instances and no findings
+from the existing geometry validator. Dimensions: 512×512×188. Imported XYZ
+spacing: 0.48828125×0.48828125×approximately 0.7 mm, derived by the existing
+physical-position pipeline. Transfer syntax: Explicit VR Little Endian; 16 bits
+allocated, 12 stored, unsigned MONOCHROME2; slope 1 and intercept −1024 in all
+188 headers inspected.
+
+The original application rejected this series because 49,283,072 voxels exceeded
+its 25,000,000-voxel resource budget. After a bounded increase to 67,108,864,
+actual local API import accepted all 188 instances. Source pixel-to-HU and
+physical-position checks passed at three sampled slices; the viewer endpoint
+returned a 512×512 display PNG. SHA-256, byte sizes and modification timestamps
+of all source files were unchanged. Only ordinary local derived application
+storage was created; no originals were rewritten or exported externally.
+
+This is an additional folder inspection, not a revision of the earlier Visual
+Lab inventory. No annotations, labels or patient grouping were accepted for
+training. The folder name does not verify acquisition phase, EAT suitability,
+clinical image quality, dataset license or model generalization. AI inference,
+reference-mask correspondence and clinical validation were not performed.
+Evidence: reports/training_preparation/DIASTOLIC1_IMPORT_QA_20261117.json.
+
 **Document path:** `docs/data/DATASET_DOCUMENTATION.md`  
 **Project:** CardioFat AI  
 **Document type:** Dataset Documentation  
@@ -729,3 +755,29 @@ Codex must not invent patient counts, label meanings, annotation protocols, or d
 | Final evaluation approval | Not yet approved |
 
 **Final principle:** A dataset is not ready for model training or evaluation simply because it contains CT images and files named Ground Truth. CardioFat AI must establish data provenance, annotation semantics, image-mask correspondence, physical geometry, and permitted usage before treating any annotation as a valid reference standard.
+
+## Latest owner confirmation and training preparation
+
+The project owner reports a physician confirmed all dataset annotations. This is recorded as USER_REPORTED_EXPERT_CONFIRMATION, not an independently inspected signed clinical protocol. Previous UNKNOWN findings remain historical observations; annotation anatomy now has owner-reported expert support. Technical DICOM/BMP correspondence and exact digital label decoding are still unresolved.
+
+Nine BMPs sampled (three per GroundTruth-like category) contained mixed RGB colors. The strict pure-channel convention rejected all nine. Do not infer that the annotations are anatomically incorrect; obtain the original palette/export convention or a confirmed exact palette. Software now supports fail-closed exact-palette decoding and complete explicitly mapped slice assembly. No patient-derived labels were exported for training. See reports/full_audit/TRAINING_COLOR_ENCODING_SAMPLE.json and the training readiness guide.
+
+## Verified Visual Lab pilot update
+
+A later authorized read-only reconstruction established four complete-mapping cases/166 slices after exact intensity-verified integer translations and independent pure-red annotation checks. Five of nine valid-UID series were excluded; 498 malformed-UID instances remain excluded. The earlier case-001 preview is superseded by stricter QA; use case-004. Research policy vl-mixed-ignore-v1 labels pure red as EAT and mixed red-bearing pixels as ignore=2. No ambiguous voxel was forced into EAT/background. Partial-label nnU-Net export and a fixed 2 train / 1 validation / 1 held-out internal test split were written outside Git. This enables feasibility training only, not a dense-reference full-volume benchmark. See reports/training_preparation/VISUAL_LAB_PILOT_REPORT.md for evidence, sources and limitations. Prior statements that no real export exists describe the earlier preparation stage. No training or cloud upload has run.
+
+## Current full-data recovery status (2026-11-07)
+
+This update supersedes the four-case training pilot above. All 878 original DICOM instances now have separate technical copies with internal UIDs and 20 validated HU volumes; originals retain their original metadata, including malformed UIDs. Ten cases / 419 CT slices have partial masks with 391 technically verified annotation planes; 28 entire slices, mixed red-bearing boundaries and uncovered translated bitmap margins are ignore=2. Ten other cases / 459 slices await reliable correspondence. GroundTruth-FatRange and HigherRange were inventoried, not accepted as independent reference labels by this recovery.
+
+The old Dataset501 four-case export is superseded for training because translated footprint margins were not explicitly ignored. No training used that export. Source PatientID grouping is recorded privately, not independently adjudicated patient identity. The owner reports physician acceptance; transformed-overlay and complete anatomical coverage review remain pending. No clinical validation or dense full-volume benchmark eligibility is claimed.
+
+The owner chose to recover more data before choosing a split: no new split, training or upload was performed. See [full normalization report](../../reports/training_preparation/FULL_DATA_NORMALIZATION_REPORT.md) and its redacted QA JSON. Private HU/mask derivatives and source maps remain outside Git.
+
+## Approved 6/2/2 handoff (2026-11-07)
+
+After additional recovery diagnostics, the owner explicitly approved 6 training / 2 validation / 2 independent test cases. This supersedes the earlier split deferral. A fresh private Dataset502_CardioFatPartialV2 export contains 10 cases / 419 CT slices / 391 matched annotation planes with explicit ignore=2. Ten unresolved cases remain excluded; no unknown voxel became a negative label. All NIfTI voxel/grid read-backs passed. The independent test has only partial references; it is not a dense full-volume EAT benchmark.
+
+An allowlisted Colab development bundle contains only the 8 training/validation cases, dataset.json, fixed fold-0 splits and a checksum manifest. No original DICOM/BMP, holdout images/labels or private source mapping is included. Local creation of this bundle does not authorize cloud transfer. The notebook checks the frozen manifest, files, geometry, GPU and installed ignore-label behavior before planning. Installation, preprocessing and training have separate explicit start controls. No package was installed locally and no training/upload occurred.
+
+Experiment: EXP-NNUNET2D-20261107-001, PLANNED. The local PyTorch build is CPU-only. Colab GPU connection, exact cloud-destination authorization, runtime dependency checks and training budget remain pending. See [Colab preparation report](../../reports/training_preparation/COLAB_PREPARATION_REPORT.md). Clinical validation remains NOT_VALIDATED.

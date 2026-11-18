@@ -1,0 +1,105 @@
+{
+  "fixture": "SYNTHETIC_3x512x512",
+  "actual_model": "cardiofat-eat-pilot20",
+  "device": "cuda",
+  "status": "COMPLETED",
+  "progress_samples": [
+    {
+      "stage": "QUEUED",
+      "percent": 0,
+      "completed_units": null,
+      "total_units": null,
+      "unit": null,
+      "basis": "WEIGHTED_WORKFLOW_STAGES_AND_COMPLETED_PATCHES",
+      "is_eta": false
+    },
+    {
+      "stage": "LOADING_MODEL",
+      "percent": 3,
+      "completed_units": null,
+      "total_units": null,
+      "unit": null,
+      "basis": "WEIGHTED_WORKFLOW_STAGES_AND_COMPLETED_PATCHES",
+      "is_eta": false
+    },
+    {
+      "stage": "PREPROCESSING",
+      "percent": 10,
+      "completed_units": null,
+      "total_units": null,
+      "unit": null,
+      "basis": "WEIGHTED_WORKFLOW_STAGES_AND_COMPLETED_PATCHES",
+      "is_eta": false
+    },
+    {
+      "stage": "PREDICTING",
+      "percent": 10,
+      "completed_units": 0,
+      "total_units": 3,
+      "unit": "patch",
+      "basis": "WEIGHTED_WORKFLOW_STAGES_AND_COMPLETED_PATCHES",
+      "is_eta": false
+    },
+    {
+      "stage": "PREDICTING",
+      "percent": 36,
+      "completed_units": 1,
+      "total_units": 3,
+      "unit": "patch",
+      "basis": "WEIGHTED_WORKFLOW_STAGES_AND_COMPLETED_PATCHES",
+      "is_eta": false
+    },
+    {
+      "stage": "PREDICTING",
+      "percent": 63,
+      "completed_units": 2,
+      "total_units": 3,
+      "unit": "patch",
+      "basis": "WEIGHTED_WORKFLOW_STAGES_AND_COMPLETED_PATCHES",
+      "is_eta": false
+    },
+    {
+      "stage": "PREDICTING",
+      "percent": 90,
+      "completed_units": 3,
+      "total_units": 3,
+      "unit": "patch",
+      "basis": "WEIGHTED_WORKFLOW_STAGES_AND_COMPLETED_PATCHES",
+      "is_eta": false
+    },
+    {
+      "stage": "RESTORING_GEOMETRY",
+      "percent": 92,
+      "completed_units": null,
+      "total_units": null,
+      "unit": null,
+      "basis": "WEIGHTED_WORKFLOW_STAGES_AND_COMPLETED_PATCHES",
+      "is_eta": false
+    },
+    {
+      "stage": "QUANTIFYING",
+      "percent": 95,
+      "completed_units": null,
+      "total_units": null,
+      "unit": null,
+      "basis": "WEIGHTED_WORKFLOW_STAGES_AND_COMPLETED_PATCHES",
+      "is_eta": false
+    },
+    {
+      "stage": "COMPLETED",
+      "percent": 100,
+      "completed_units": null,
+      "total_units": null,
+      "unit": null,
+      "basis": "WEIGHTED_WORKFLOW_STAGES_AND_COMPLETED_PATCHES",
+      "is_eta": false
+    }
+  ],
+  "scene3d_status": "PASSED",
+  "mesh_faces": 94192,
+  "plane_count": 3,
+  "grid": "LPS_MM",
+  "original_voxel_measurement_preserved": true,
+  "heart_mask_available": false,
+  "no_patient_data_used": true
+}

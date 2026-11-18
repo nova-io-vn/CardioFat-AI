@@ -156,3 +156,19 @@ htmlcov/
 .Trashes
 ehthumbs.db
 Desktop.ini
+
+# The source annotation package is code; generated annotation masks remain ignored.
+!cardiofat/annotations/
+!cardiofat/annotations/*.py
+cardiofat/annotations/**/__pycache__/
+cardiofat/annotations/**/*.py[cod]
+
+# Local training data and experiment artifacts; keep outside the repository.
+nnUNet_raw/
+nnUNet_preprocessed/
+nnUNet_results/
+private-manifests/
+*.npz
+
+# Private local model bundle, derived medical data and application database.
+/CardioFatAI_Pilot20_20261107/

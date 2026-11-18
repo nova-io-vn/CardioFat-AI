@@ -1,0 +1,57 @@
+{
+  "experiment_id": "EXP-NNUNET2D-20261107-001",
+  "status": "PLANNED",
+  "execution_status": "NOT_RUN",
+  "objective": "Partial-label EAT segmentation feasibility baseline",
+  "hypothesis": "A 2D nnU-Net may learn source EAT labels from verified partial annotations; performance is unknown",
+  "owner": "PROJECT_OWNER",
+  "created_at": "2026-11-07T14:53:51.205094+00:00",
+  "dataset_version": "visual-lab-full-partial-v2",
+  "ground_truth_version": "vl-mixed-and-missing-ignore-v2",
+  "split_version": "vl-partial-patient-split-v2",
+  "split_counts": {
+    "training": 6,
+    "validation": 2,
+    "independent_test": 2
+  },
+  "dataset_name": "Dataset502_CardioFatPartialV2",
+  "model_version": "nnunetv2-2.8.1-proposed-colab",
+  "architecture": "nnU-Net 2D",
+  "trainer": "nnUNetTrainer",
+  "fold": 0,
+  "pretrained_checkpoint": null,
+  "checkpoint": null,
+  "seed": 20261107,
+  "determinism": "Best-effort Python/NumPy/Torch seeds; CUDA and augmentation determinism not guaranteed",
+  "preprocessing": "nnU-Net CT planning/normalization on 8 development cases; no repeated HU rescale",
+  "normalization_caveat": "EAT-only foreground may narrow learned CT clipping; inspect plans before training",
+  "input_labels": {
+    "background": 0,
+    "EAT": 1,
+    "ignore": 2
+  },
+  "complete_annotations": false,
+  "full_volume_benchmark_eligible": false,
+  "source_revision": "11e78f65ddc5e6925216c9555a6bad8d072b75b1",
+  "worktree_dirty": true,
+  "local_environment": {
+    "os": "Windows-11-10.0.26200-SP0",
+    "python": "3.12.5",
+    "torch": "2.15.0+cpu",
+    "cuda_available": false,
+    "nnunetv2_installed": false
+  },
+  "training_environment": null,
+  "hardware": {
+    "assigned_gpu": null,
+    "vram_gib": null
+  },
+  "training_time_budget": null,
+  "dataset_split_sha256": "805b068feb0755952e87ef1dcc3baea685014bc03a11616ca879aa38b068e251",
+  "development_bundle_manifest_sha256": "05b1c51df9e837e372abbe9485ac034a3273cf164671057daaf8c906c11eaca0",
+  "cloud_transfer_status": "NOT_PERFORMED_REQUIRES_EXACT_DESTINATION_AUTHORIZATION",
+  "results": null,
+  "failure_cases": null,
+  "conclusion": "No model training or accuracy measurement has run",
+  "next_action": "Connect authorized Colab GPU, resolve environment, verify frozen bundle, inspect plans, agree time budget"
+}

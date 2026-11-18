@@ -44,6 +44,12 @@ class ReviewUpdate(StrictSchema):
 
 
 class ExportCreate(StrictSchema):
-    object_type: Literal["roi", "segmentation"]
+    object_type: Literal["roi", "segmentation", "ai_inference"]
     object_id: str = Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
     include_mask: bool = True
+
+
+class AIInferenceCreate(StrictSchema):
+    model_id: str = Field(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9_.-]+$")
+    device: Literal["cpu", "cuda"] = "cpu"
+    parameters: dict[str, str | int | float | bool] = Field(default_factory=dict, max_length=64)

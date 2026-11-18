@@ -1,0 +1,18 @@
+{
+  "description": "Schema example only. Replace with authorized aligned cases in a private manifest outside Git. No real split is proposed.",
+  "cases": [
+    {
+      "case_id": "opaque-case-example",
+      "patient_group": "custodian-group-example",
+      "partition": "training",
+      "hu_image": "REPLACE_WITH_PRIVATE_LOCAL_HU_VOLUME_PATH",
+      "mask": "REPLACE_WITH_PRIVATE_LOCAL_ALIGNED_BINARY_MASK_PATH",
+      "protocol_version": "UNVERIFIED",
+      "mapping_evidence": "mapping-evidence-placeholder",
+      "permission_confirmed": false,
+      "expert_review_confirmed": false,
+      "complete_annotation": false,
+      "hu_status": "UNKNOWN"
+    }
+  ]
+}

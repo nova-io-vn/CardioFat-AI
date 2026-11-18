@@ -1,0 +1,31 @@
+{
+  "fixture": "SYNTHETIC_ONLY",
+  "transport": "actual local Uvicorn HTTP, port 8883",
+  "dimensions_xyz": [
+    64,
+    64,
+    16
+  ],
+  "spacing_xyz_mm": [
+    0.8,
+    1.1,
+    2.5
+  ],
+  "voxel_count": 6920,
+  "volume_ml": 15.224000000000002,
+  "hu_statistics": {
+    "status": "AVAILABLE",
+    "count": 6920,
+    "mean": -90.0,
+    "std": 0.0,
+    "min": -90.0,
+    "max": -90.0
+  },
+  "preview_persisted": false,
+  "save_and_history_readback": "PASS",
+  "original_ai_file_unchanged": true,
+  "external_api_used": false,
+  "expert_status": "UNVERIFIED",
+  "clinical_status": "NOT_VALIDATED",
+  "native_browser_visual_qa": "BLOCKED_URL_POLICY"
+}

@@ -1,0 +1,60 @@
+{
+  "version": "vl-partial-patient-split-v2",
+  "seed": 20261107,
+  "owner_confirmation_reference": "owner-confirmed-6-2-2-20261107",
+  "annotation_confirmation": "USER_REPORTED_EXPERT_CONFIRMATION",
+  "clinical_status": "NOT_VALIDATED",
+  "patient_group_basis": "HMAC_SOURCE_PATIENT_ID_NOT_INDEPENDENT_IDENTITY_ADJUDICATION",
+  "source_qa_sha256": "7510dce058d80e97ba4be4853a65dbcb0848f3238b6ea7ff7076dbe9794b9abd",
+  "label_policy": "0 background;1 pure-red EAT;2 ignore mixed colors/missing slices/uncovered bitmap footprint",
+  "complete_annotations": false,
+  "excluded_unmatched_cases": 10,
+  "training_executed": false,
+  "assignments": [
+    {
+      "case_id": "vl-full-004",
+      "partition": "training"
+    },
+    {
+      "case_id": "vl-full-005",
+      "partition": "training"
+    },
+    {
+      "case_id": "vl-full-006",
+      "partition": "training"
+    },
+    {
+      "case_id": "vl-full-009",
+      "partition": "training"
+    },
+    {
+      "case_id": "vl-full-010",
+      "partition": "training"
+    },
+    {
+      "case_id": "vl-full-011",
+      "partition": "training"
+    },
+    {
+      "case_id": "vl-full-012",
+      "partition": "test"
+    },
+    {
+      "case_id": "vl-full-013",
+      "partition": "validation"
+    },
+    {
+      "case_id": "vl-full-017",
+      "partition": "validation"
+    },
+    {
+      "case_id": "vl-full-020",
+      "partition": "test"
+    }
+  ],
+  "development_bundle_files": 18,
+  "independent_test_in_bundle": false,
+  "dataset_name": "Dataset502_CardioFatPartialV2",
+  "split_sha256": "805b068feb0755952e87ef1dcc3baea685014bc03a11616ca879aa38b068e251",
+  "bundle_manifest_sha256": "05b1c51df9e837e372abbe9485ac034a3273cf164671057daaf8c906c11eaca0"
+}

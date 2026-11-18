@@ -1,0 +1,70 @@
+{
+  "experiment_id": "EXP-NNUNET2DPILOT-20261107-001",
+  "training_status": "COMPLETED",
+  "epochs_logged": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19
+  ],
+  "validation_prediction_grids_checked": 2,
+  "elapsed_seconds": 3749.139549695,
+  "archive_sha256": "5b734821b5aa421b9d93db0479553a77d148cc94916a56dc5e215393052157fa",
+  "archive_bytes": 742101595,
+  "artifact_members": 20,
+  "all_member_hashes_verified": true,
+  "contains_original_medical_images": false,
+  "checkpoint_names": [
+    "nnUNet_results/Dataset502_CardioFatPartialV2/nnUNetTrainer_20epochs__nnUNetPlans__2d/fold_0/checkpoint_best.pth",
+    "nnUNet_results/Dataset502_CardioFatPartialV2/nnUNetTrainer_20epochs__nnUNetPlans__2d/fold_0/checkpoint_final.pth"
+  ],
+  "clinical_status": "NOT_VALIDATED",
+  "test_set_evaluated": false,
+  "validation_scope": "PARTIAL_LABELS_2_DEVELOPMENT_CASES",
+  "validation_foreground_mean": {
+    "Dice": 0.8244795474696424,
+    "FN": 41230.5,
+    "FP": 15094.5,
+    "IoU": 0.7042611334593014,
+    "TN": 8474485.0,
+    "TP": 148300.5,
+    "n_pred": 163395.0,
+    "n_ref": 189531.0
+  },
+  "checkpoint_inspection": [
+    {
+      "file": "checkpoint_best.pth",
+      "current_epoch": 20,
+      "trainer": "nnUNetTrainer_20epochs",
+      "tensor_count": 396,
+      "serialized_state_elements": 126562222,
+      "network_weights_finite": true,
+      "safe_weights_only_load": true
+    },
+    {
+      "file": "checkpoint_final.pth",
+      "current_epoch": 20,
+      "trainer": "nnUNetTrainer_20epochs",
+      "tensor_count": 396,
+      "serialized_state_elements": 126562222,
+      "network_weights_finite": true,
+      "safe_weights_only_load": true
+    }
+  ]
+}

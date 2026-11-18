@@ -32,6 +32,10 @@ def measure_mask_volume(mask: sitk.Image, reference_image: sitk.Image) -> Volume
     if not geometries_match(mask, reference_image):
         return VolumeMeasurement("INVALID_GEOMETRY", count, None, None, None,
                                  "Mask geometry does not match reference image")
+    values = sitk.GetArrayViewFromImage(mask)
+    if mask.GetNumberOfComponentsPerPixel() != 1 or not np.isin(values, (0, 1)).all():
+        return VolumeMeasurement("INVALID_MASK", count, None, None, None,
+                                 "Physical quantification requires a scalar binary mask")
     spacing = tuple(float(value) for value in reference_image.GetSpacing())
     try:
         voxel_volume = voxel_volume_mm3(spacing)

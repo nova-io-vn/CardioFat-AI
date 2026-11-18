@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import threading
 import uuid
+from collections import OrderedDict
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -28,6 +30,9 @@ class Repository:
         self.db_path = self.root / "cardiofat.sqlite3"
         self.image_dir = self.root / "images"
         self.export_dir = self.root / "exports"
+        self._image_cache: OrderedDict[str, sitk.Image] = OrderedDict()
+        self._image_cache_limit = 2
+        self._image_cache_lock = threading.RLock()
         self.image_dir.mkdir(parents=True, exist_ok=True)
         self.export_dir.mkdir(parents=True, exist_ok=True)
         self._initialize()
@@ -70,6 +75,12 @@ class Repository:
                     parent_id TEXT, original INTEGER NOT NULL, created_at TEXT NOT NULL,
                     UNIQUE(segmentation_id, revision)
                 );
+                CREATE TABLE IF NOT EXISTS ai_inferences (
+                    id TEXT PRIMARY KEY, series_id TEXT NOT NULL REFERENCES series(id),
+                    model_id TEXT NOT NULL, device TEXT NOT NULL, status TEXT NOT NULL,
+                    configuration_json TEXT NOT NULL, metadata_json TEXT NOT NULL,
+                    mask_file TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+                );
                 CREATE TABLE IF NOT EXISTS reviews (
                     id TEXT PRIMARY KEY, series_id TEXT NOT NULL REFERENCES series(id),
                     object_type TEXT NOT NULL, object_id TEXT NOT NULL, action TEXT NOT NULL,
@@ -84,6 +95,13 @@ class Repository:
                 CREATE TABLE IF NOT EXISTS exports (
                     id TEXT PRIMARY KEY, object_type TEXT NOT NULL, object_id TEXT NOT NULL,
                     archive_file TEXT NOT NULL, metadata_json TEXT NOT NULL, created_at TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS workbench_results (
+                    id TEXT PRIMARY KEY, series_id TEXT NOT NULL REFERENCES series(id),
+                    root_id TEXT NOT NULL, parent_id TEXT UNIQUE, revision INTEGER NOT NULL,
+                    preview_nonce TEXT NOT NULL UNIQUE, mask_file TEXT NOT NULL,
+                    report_json TEXT NOT NULL, created_at TEXT NOT NULL,
+                    UNIQUE(root_id, revision)
                 );
                 """
             )
@@ -103,17 +121,36 @@ class Repository:
         return relative
 
     def read_image(self, relative: str) -> sitk.Image:
-        return sitk.ReadImage(str(self._file(relative)))
+        path = self._file(relative)
+        key = str(path)
+        with self._image_cache_lock:
+            if key in self._image_cache:
+                image = self._image_cache.pop(key)
+                self._image_cache[key] = image
+                return image
+            image = sitk.ReadImage(str(path))
+            self._image_cache[key] = image
+            while len(self._image_cache) > self._image_cache_limit:
+                self._image_cache.popitem(last=False)
+            return image
 
     def add_study(self, study_id: str | None = None) -> str:
         study_id = study_id or _id()
+        if not study_id.isalnum():
+            raise ValueError("Internal study identifier is invalid")
+        self._file(f"studies/{study_id}/.workspace").parent.mkdir(parents=True, exist_ok=True)
         with self._connect() as db:
             db.execute("INSERT INTO studies(id, created_at) VALUES (?, ?)", (study_id, _now()))
         return study_id
 
     def add_series(self, study_id: str, image: sitk.Image, metadata: dict[str, Any]) -> str:
+        if not study_id.isalnum():
+            raise ValueError("Internal study identifier is invalid")
         series_id = _id()
-        relative = self.write_image(image)
+        relative = f"studies/{study_id}/series/{series_id}.mha"
+        destination = self._file(relative)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        sitk.WriteImage(image, str(destination), useCompression=True)
         with self._connect() as db:
             db.execute("INSERT INTO series VALUES (?, ?, ?, ?, ?)",
                        (series_id, study_id, relative, json.dumps(metadata), _now()))
@@ -255,6 +292,63 @@ class Repository:
             rows = db.execute("SELECT id FROM segmentation_objects WHERE series_id=? ORDER BY created_at",
                               (series_id,)).fetchall()
         return [record for row in rows if (record := self.get_segmentation(row["id"])) is not None]
+
+    def create_ai_inference(self, series_id: str, model_id: str, device: str,
+                            configuration: dict[str, Any]) -> dict[str, Any]:
+        inference_id, now = _id(), _now()
+        metadata = {"inference_status": "PENDING", "review_status": "PENDING_REVIEW",
+                    "expert_status": "UNVERIFIED", "clinical_status": "NOT_VALIDATED"}
+        from cardiofat.inference.progress import progress_record
+
+        metadata["progress"] = progress_record("QUEUED")
+        with self._connect() as db:
+            db.execute("INSERT INTO ai_inferences VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)",
+                       (inference_id, series_id, model_id, device, "PENDING",
+                        json.dumps(configuration), json.dumps(metadata), now, now))
+        return {"id": inference_id, "series_id": series_id, "model_id": model_id,
+                "device": device, "status": "PENDING", "metadata": metadata,
+                "created_at": now, "updated_at": now}
+
+    def update_ai_inference(self, inference_id: str, status: str, metadata: dict[str, Any],
+                            mask: sitk.Image | None = None) -> dict[str, Any] | None:
+        if status not in {"RUNNING", "COMPLETED", "FAILED"}:
+            raise ValueError("Invalid inference status transition")
+        current = self.get_ai_inference(inference_id)
+        if not current or current["status"] not in {"PENDING", "RUNNING"}:
+            return None
+        mask_file = current.get("mask_file")
+        if mask is not None:
+            if current["status"] != "RUNNING" or status != "COMPLETED" or mask_file:
+                raise ValueError("Inference mask can only be stored once on completion")
+            relative = f"ai-inferences/{inference_id}/mask.mha"
+            destination = self._file(relative)
+            destination.parent.mkdir(parents=True, exist_ok=False)
+            sitk.WriteImage(mask, str(destination), useCompression=True)
+            mask_file = relative
+        now = _now()
+        merged = {**current["metadata"], **metadata, "inference_status": status,
+                  "clinical_status": "NOT_VALIDATED"}
+        with self._connect() as db:
+            db.execute("UPDATE ai_inferences SET status=?, metadata_json=?, mask_file=?, updated_at=? WHERE id=?",
+                       (status, json.dumps(merged), mask_file, now, inference_id))
+        return self.get_ai_inference(inference_id)
+
+    def get_ai_inference(self, inference_id: str) -> dict[str, Any] | None:
+        with self._connect() as db:
+            row = db.execute("SELECT * FROM ai_inferences WHERE id=?", (inference_id,)).fetchone()
+        if not row:
+            return None
+        return {"id": row["id"], "series_id": row["series_id"], "model_id": row["model_id"],
+                "device": row["device"], "status": row["status"],
+                "configuration": json.loads(row["configuration_json"]),
+                "metadata": json.loads(row["metadata_json"]), "mask_file": row["mask_file"],
+                "created_at": row["created_at"], "updated_at": row["updated_at"]}
+
+    def list_ai_inferences(self, series_id: str) -> list[dict[str, Any]]:
+        with self._connect() as db:
+            rows = db.execute("SELECT id FROM ai_inferences WHERE series_id=? ORDER BY created_at", (series_id,))
+            ids = [row["id"] for row in rows]
+        return [record for item in ids if (record := self.get_ai_inference(item)) is not None]
 
     def add_segmentation_revision(self, segmentation_id: str, mask: sitk.Image,
                                   expected_revision: int, metadata: dict[str, Any]) -> dict[str, Any]:

@@ -62,5 +62,12 @@ def load_roi(metadata_path: str | Path, *, reference_image: sitk.Image) -> ROI:
     )
     if tuple(data["dimensions_xyz"]) != roi.dimensions_xyz:
         raise ValueError("Stored ROI dimensions do not match mask file")
+    import numpy as np
+
+    for name, actual in (("spacing_xyz_mm", roi.spacing_xyz_mm),
+                         ("origin_mm", roi.origin_mm), ("direction", roi.direction)):
+        recorded = np.asarray(data.get(name), dtype=float)
+        if recorded.shape != np.asarray(actual).shape or not np.allclose(recorded, actual, rtol=0, atol=1e-7):
+            raise ValueError("Stored ROI physical geometry does not match mask file")
     require_valid_roi(roi, reference_image)
     return roi

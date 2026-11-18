@@ -94,14 +94,62 @@ remain available.
 
 Typical errors: 400 for non-loopback Host, 403 for cross-origin writes, 404
 for unknown IDs/slices, 409 for revision or geometry conflicts, 413 for size
-limits, 415 for unsupported filename extension, and 422 for invalid DICOM,
+limits (including the per-series voxel budget), and 422 for invalid DICOM,
 mask, geometry, or request configuration. Response bodies contain a generic
 error, safe field paths or aggregate counts, and request ID; they never echo
 raw payload values or internal paths.
 
+### Volume resource limit update (2026-11-17)
+
+The default per-series budget is **67,108,864 voxels** (64 × 1024 × 1024),
+increased from 25,000,000 to support a validated 188×512×512 CT series.
+`CARDIOFAT_MAX_VOLUME_VOXELS` remains an explicit positive operator setting,
+read at backend startup. `create_app(max_volume_voxels=...)` can inject a limit
+for isolated tests. The route passes the configured budget to the import service.
+This resource ceiling is not a clinical inclusion criterion or a RAM guarantee.
+The independent byte/file-count limits and all DICOM/geometry checks remain.
+
+Over-budget series are rejected before decoding/reconstruction, with issue
+`VOLUME_SIZE_LIMIT`. Their `series_results` item includes `instance_count`,
+`volume_voxel_count` and `max_volume_voxels`. If nothing was imported and a
+volume budget was exceeded, HTTP 413 distinguishes resource rejection from
+invalid-image rejection; error details also include `max_volume_voxels`.
+Partial imports retain HTTP 200 with explicit accepted/rejected counts and
+per-series findings. Non-DICOM detection uses the parser, not file extensions.
+No cropping, downsampling or geometry repair is performed to meet a budget.
+
 ## Security boundary
+
+## Local measurement report drafting (2026-11-18)
+
+The existing workbench endpoints now draft reports without an external API:
+
+- `POST /api/v1/series/{series_id}/workbench/preview`: validated draft mask,
+  geometry, source reference and optional `report_review`; returns measured
+  report/narrative, signed preview token and `persisted=false`.
+- `POST .../workbench/save`: same draft plus token and `acknowledged=true`;
+  recomputes and verifies the complete report before writing a new snapshot.
+- `GET .../workbench/results`: immutable saved reports for the selected series.
+- Source/scene endpoints remain read-only and preserve source geometry.
+
+`report_review` permits only the three controlled checklist fields and a
+2000-character plain-text note; unknown fields and forged expert statuses are
+rejected without echoing submitted content. No request can supply the measured
+volume, generated narrative or clinical validation status as authoritative data.
+Token expiry, stale revisions and changed notes require a fresh preview.
+The local deterministic template version is persisted. There is no OpenAI
+endpoint/configuration, API-key storage, diagnosis service or external egress
+in this feature. The schema is in `workbench.py`/`reporting.py` and OpenAPI.
 
 The API has no user authentication and is not designed for non-loopback
 deployment. It does not provide arbitrary file browsing. CORS is not enabled.
 Do not expose the server to a network or assume that local disk storage is
 encrypted.
+
+## Predicted fat scene endpoint (2026-11-08)
+
+`GET /api/v1/series/{series_id}/scene3d?inference_id={id}&slice_index={z}&window_level={level}&window_width={width}`
+
+`inference_id` is required; slice/WL are optional display settings. Requires a COMPLETED inference belonging to the specified series. Unknown inference: 404; wrong series or incomplete inference: 409; invalid geometry, nonbinary mask, invalid display settings or excessive surface: 422. Standard request/error security remains unchanged. No arbitrary filesystem path is accepted.
+
+Returns `cardiofat-scene3d-v1`: base64 little-endian float32 LPS positions/normals, uint32 triangle indices, uint8 windowed CT plane gray values, dimensions/spacing/origin/direction, LPS bounds, source internal references, model/review metadata, original-mask measurement and display warnings. No patient DICOM identifiers are included. `heart_mask_available=false`, `display_only=true`, `clinical_status=NOT_VALIDATED`. See SCENE3D_AND_PROGRESS.md for limits. Inference job metadata now exposes `progress`; 100 is emitted only after result persistence.

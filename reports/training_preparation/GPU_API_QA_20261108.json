@@ -1,0 +1,14 @@
+{
+  "fixture": "SYNTHETIC_DICOM_3x512x512",
+  "device": "cuda",
+  "actual_checkpoint": true,
+  "status": "COMPLETED",
+  "overlay_png": "PASSED",
+  "export_zip_crc_and_mask_readback_geometry": "PASSED",
+  "job_processing_seconds": 19.99189239999987,
+  "model_load_seconds": 12.479830100000072,
+  "inference_and_quantification_seconds": 7.487649300000157,
+  "clinical_status": "NOT_VALIDATED",
+  "web_visual_qa": "NOT_TESTED",
+  "harness_note": "Initial export assertion used id; corrected to API download_url; existing completed job reused."
+}

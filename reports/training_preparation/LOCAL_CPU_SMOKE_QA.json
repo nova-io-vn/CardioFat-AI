@@ -1,0 +1,116 @@
+{
+  "status": "EXPERIMENTAL",
+  "inference_status": "COMPLETED",
+  "model_id": "cardiofat-eat-pilot20",
+  "model_name": "CardioFat EAT Pilot (EXPERIMENTAL)",
+  "model_version": "20epochs-20261107",
+  "segmentation_type": "EAT",
+  "measurement_target": "EAT",
+  "architecture": "nnU-Net 2D PlainConvUNet",
+  "weight_sha256": "2114e538c38d780de9858c4906a51b0dd9236686d7db9604a9300f338978e02a",
+  "source_reference": "synthetic-local-smoke",
+  "device": "cpu",
+  "inference_timestamp": "2026-11-07T16:44:31.459286+00:00",
+  "input_hu_status": "RESCALE_APPLIED_ONCE_BY_PHASE1",
+  "hu_rescale_applied_in_inference": false,
+  "preprocessing": {
+    "input": "HU",
+    "hu_rescale": "NOT_APPLIED_IN_INFERENCE",
+    "clip_min_hu": null,
+    "clip_max_hu": null,
+    "normalize_mean": null,
+    "normalize_std": null,
+    "patch_size_zyx": null,
+    "patch_overlap_zyx": null,
+    "padding_mode": null,
+    "pad_before_zyx": [
+      0,
+      0,
+      0
+    ],
+    "pad_after_zyx": [
+      0,
+      0,
+      0
+    ],
+    "original_shape_zyx": [
+      3,
+      32,
+      32
+    ]
+  },
+  "model_preprocessing": {},
+  "model_configuration": {
+    "nnunet_source_commit": "4d545737e61fffe3399bcca83501e853b8cdec1a",
+    "fold": 0,
+    "checkpoint": "checkpoint_final.pth",
+    "configuration": "2d",
+    "artifact_manifest_sha256": "492a5ed262c55835d0797444edcc8c95df697b8fd99f579e90e383ba16c52bb5",
+    "normalization": {
+      "0": {
+        "max": -30.0,
+        "mean": -73.63888549804688,
+        "median": -71.0,
+        "min": -199.0,
+        "percentile_00_5": -161.0,
+        "percentile_99_5": -30.0,
+        "std": 29.083852767944336
+      }
+    },
+    "full_volume_reference_eligible": false
+  },
+  "inference_parameters": {
+    "_source_spacing_zyx": [
+      3.0,
+      0.8,
+      0.7
+    ]
+  },
+  "output_labels": [
+    0,
+    1
+  ],
+  "target_label": 1,
+  "output_validation_status": "PASSED",
+  "geometry_valid": true,
+  "dimensions_xyz": [
+    32,
+    32,
+    3
+  ],
+  "spacing_xyz_mm": [
+    0.7,
+    0.8,
+    3.0
+  ],
+  "origin_lps_mm": [
+    11.0,
+    -7.0,
+    25.0
+  ],
+  "direction_lps": [
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0
+  ],
+  "coordinate_system": "LPS",
+  "voxel_count": 0,
+  "voxel_volume_mm3": 1.6799999999999997,
+  "volume_mm3": 0.0,
+  "volume_ml": 0.0,
+  "review_status": "PENDING_REVIEW",
+  "expert_status": "UNVERIFIED",
+  "clinical_status": "NOT_VALIDATED",
+  "warnings": [
+    "Experimental model output; not clinically validated or expert-confirmed."
+  ],
+  "elapsed_seconds": 35.751130699994974,
+  "fixture": "SYNTHETIC_CT_NOT_ACCURACY_EVALUATION",
+  "hu_input_unchanged": true
+}

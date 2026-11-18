@@ -36,6 +36,27 @@ not establish the validity or properties of any real project dataset.
 
 ---
 
+## Phase 5.4A implementation status (2026-11-07)
+
+A framework-neutral AI inference foundation is implemented in `cardiofat.inference`.
+It accepts a scalar 3D SimpleITK image only when the caller confirms Phase 1 HU
+status `RESCALE_APPLIED_ONCE_BY_PHASE1`; inference preprocessing never applies
+DICOM rescale a second time. Optional intensity transforms, patch shape, overlap,
+and edge padding are recorded. Model outputs are validated class-score arrays,
+converted to the declared target label, and returned on the exact source grid.
+Physical volume uses `measure_mask_volume` from Phase 3.
+
+The API persists background inference jobs and generated masks in local derived
+storage. The Web client can list available models, start a job, show job status,
+display an AI mask overlay, show volume/model metadata, and export the result.
+The local model registry is empty unless explicitly injected/configured. No EAT
+model, checkpoint, model source/license, validated label protocol, or clinical
+performance is supplied by this implementation. Mock adapters are used only in
+synthetic tests. All AI outputs remain `PENDING_REVIEW` and `NOT_VALIDATED`.
+CUDA execution and viewer interaction have not been verified in this environment.
+
+---
+
 ## 1. Purpose
 
 Tài liệu mô tả luồng dữ liệu (Data Flow) của CardioFat AI, từ đầu vào DICOM đến kết quả phân đoạn và định lượng EAT.
@@ -1086,3 +1107,60 @@ CardioFat AI phải bảo đảm:
 10. Mọi tuyên bố về hiệu quả AI phải dựa trên kết quả thực nghiệm thực tế.
 
 **End of document.**
+
+## Training preparation and hardening update
+
+New offline path: externally confirmed RGB encoding and slice correspondence -> binary EAT mask on source HU grid -> permission/review/completeness/HU checks -> explicit patient-level partition validation -> immutable nnU-Net NIfTI export with geometry and voxel read-back/checksums. No rescale, resampling, training or network transfer occurs in preparation. See docs/training/TRAINING_READINESS_AND_COLAB.md.
+
+Inference metadata now distinguishes EAT, PERICARDIUM, HEART, GENERAL_FAT, SYNTHETIC and UNSPECIFIED. AVAILABLE registrations require an explicit segmentation type. Generic mask volume is labeled by target rather than presumed EAT. The Web client displays that type.
+
+A bounded spooled request-body middleware rejects oversized declared/chunked bodies before multipart parsing. Service-level file count/byte validation remains active. This adds local temporary I/O and does not provide per-user quotas, concurrency limits or clinical security certification.
+
+## Verified Visual Lab pilot update
+
+A later authorized read-only reconstruction established four complete-mapping cases/166 slices after exact intensity-verified integer translations and independent pure-red annotation checks. Five of nine valid-UID series were excluded; 498 malformed-UID instances remain excluded. The earlier case-001 preview is superseded by stricter QA; use case-004. Research policy vl-mixed-ignore-v1 labels pure red as EAT and mixed red-bearing pixels as ignore=2. No ambiguous voxel was forced into EAT/background. Partial-label nnU-Net export and a fixed 2 train / 1 validation / 1 held-out internal test split were written outside Git. This enables feasibility training only, not a dense-reference full-volume benchmark. See reports/training_preparation/VISUAL_LAB_PILOT_REPORT.md for evidence, sources and limitations. Prior statements that no real export exists describe the earlier preparation stage. No training or cloud upload has run.
+
+## Current full-data recovery status (2026-11-07)
+
+This update supersedes the four-case training pilot above. All 878 original DICOM instances now have separate technical copies with internal UIDs and 20 validated HU volumes; originals retain their original metadata, including malformed UIDs. Ten cases / 419 CT slices have partial masks with 391 technically verified annotation planes; 28 entire slices, mixed red-bearing boundaries and uncovered translated bitmap margins are ignore=2. Ten other cases / 459 slices await reliable correspondence. GroundTruth-FatRange and HigherRange were inventoried, not accepted as independent reference labels by this recovery.
+
+The old Dataset501 four-case export is superseded for training because translated footprint margins were not explicitly ignored. No training used that export. Source PatientID grouping is recorded privately, not independently adjudicated patient identity. The owner reports physician acceptance; transformed-overlay and complete anatomical coverage review remain pending. No clinical validation or dense full-volume benchmark eligibility is claimed.
+
+The owner chose to recover more data before choosing a split: no new split, training or upload was performed. See [full normalization report](../../reports/training_preparation/FULL_DATA_NORMALIZATION_REPORT.md) and its redacted QA JSON. Private HU/mask derivatives and source maps remain outside Git.
+
+## Approved 6/2/2 handoff (2026-11-07)
+
+After additional recovery diagnostics, the owner explicitly approved 6 training / 2 validation / 2 independent test cases. This supersedes the earlier split deferral. A fresh private Dataset502_CardioFatPartialV2 export contains 10 cases / 419 CT slices / 391 matched annotation planes with explicit ignore=2. Ten unresolved cases remain excluded; no unknown voxel became a negative label. All NIfTI voxel/grid read-backs passed. The independent test has only partial references; it is not a dense full-volume EAT benchmark.
+
+An allowlisted Colab development bundle contains only the 8 training/validation cases, dataset.json, fixed fold-0 splits and a checksum manifest. No original DICOM/BMP, holdout images/labels or private source mapping is included. Local creation of this bundle does not authorize cloud transfer. The notebook checks the frozen manifest, files, geometry, GPU and installed ignore-label behavior before planning. Installation, preprocessing and training have separate explicit start controls. No package was installed locally and no training/upload occurred.
+
+Experiment: EXP-NNUNET2D-20261107-001, PLANNED. The local PyTorch build is CPU-only. Colab GPU connection, exact cloud-destination authorization, runtime dependency checks and training budget remain pending. See [Colab preparation report](../../reports/training_preparation/COLAB_PREPARATION_REPORT.md). Clinical validation remains NOT_VALIDATED.
+
+
+## Completed pilot / local inference update (2026-11-07)
+
+### Local descriptive reporting (2026-11-18)
+
+Selected immutable mask → geometry-validated draft copy → backend physical
+measurement and selected-voxel HU statistics → deterministic versioned report
+draft → operator checklist/notes → recomputed preview → explicit acknowledgement
+→ new immutable mask/report revision → read-only saved report history.
+
+All mask and note changes invalidate preview approval. No external language
+model, patient-data transfer, clinical risk score or diagnosis is involved.
+HU/geometry/core volume formulas and model/checkpoint results are unchanged.
+
+Supersedes earlier NOT_RUN/RUNNING preparation states: EXP-NNUNET2DPILOT-20261107-001 completed 20 epochs. Validation on two partially labeled development cases: Dice 0.8244795, IoU 0.7042611. Holdout evaluation NOT_RUN. No complete-reference volume accuracy or clinical validation is established.
+
+The local nnU-Net adapter consumes HU ZYX once, passes backend-derived ZYX spacing to the official predictor, and uses its crop/resample/normalize/inverse transforms. Outer normalization and patching are rejected for this adapter. Output probabilities must match the original array dimensions; the validated mask receives the original LPS physical grid before volume measurement. Full manifest and checkpoint hashes are verified before trusted checkpoint deserialization. No weight download occurs.
+
+Windows uses the pinned official nnU-Net revision in requirements-nnunet.txt. PyTorch 2.15.0+cpu was preserved; timm changed from 1.0.31 to 1.0.22 to satisfy dynamic-network-architectures. pip check passed. Checkpoint and registration remain outside Git. The backend reads CARDIOFAT_MODEL_CONFIG or its local storage model_config.json. Web allows explicitly runnable EXPERIMENTAL entries while retaining review warnings. Original data and prior predictions are preserved.
+
+Evidence: reports/training_preparation/PILOT20_TRAINING_AND_INTEGRATION_REPORT.md. Clinical status remains NOT_VALIDATED.
+
+
+## Local CUDA inference update (2026-11-08)
+
+The local pilot registry detects CUDA through PyTorch. On the GTX 1650 Ti (4 GB), network patches execute on GPU while the official predictor accumulates volume results in RAM. Learned preprocessing, source-grid restoration and hashes remain unchanged. CPU remains an explicit option; GPU failure is never presented as successful CPU inference.
+
+Worker metadata records model_load_seconds, inference_and_quantification_seconds, job_processing_seconds and timing_scope. Processing excludes DICOM import, queue wait, persistence and rendering. Registry caching avoids model reloading on later same-device jobs. Restart the backend after installing the CUDA runtime. No weights, data or split changes occurred.

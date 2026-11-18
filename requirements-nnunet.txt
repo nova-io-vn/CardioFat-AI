@@ -1,0 +1,5 @@
+# Optional real-model runtime, separately approved by the project owner.
+# Pin the official ignore-label/HU fingerprint fix; PyPI 2.8.1 alone lacks it.
+nnunetv2 @ git+https://github.com/MIC-DKFZ/nnUNet.git@4d545737e61fffe3399bcca83501e853b8cdec1a
+# Required by dynamic-network-architectures 0.4.4; compatible with core requirements.
+timm>=1.0.11,<1.0.23

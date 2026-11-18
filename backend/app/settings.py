@@ -18,7 +18,9 @@ def default_storage_dir() -> Path:
 STORAGE_DIR = default_storage_dir()
 MAX_UPLOAD_BYTES = int(os.environ.get("CARDIOFAT_MAX_UPLOAD_BYTES", str(512 * 1024 * 1024)))
 MAX_UPLOAD_FILES = int(os.environ.get("CARDIOFAT_MAX_UPLOAD_FILES", "5000"))
-MAX_VOLUME_VOXELS = int(os.environ.get("CARDIOFAT_MAX_VOLUME_VOXELS", "25000000"))
+# Bounded resource limit: 256 single-frame 512x512 slices. Not a clinical criterion.
+# A 188-slice CT is ~49.3M voxels and was incorrectly excluded by the old 25M default.
+MAX_VOLUME_VOXELS = int(os.environ.get("CARDIOFAT_MAX_VOLUME_VOXELS", str(64 * 1024 * 1024)))
 ALLOWED_WINDOW_WIDTH = (1.0, 10000.0)
 ALLOWED_WINDOW_LEVEL = (-10000.0, 10000.0)
 

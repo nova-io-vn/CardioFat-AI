@@ -1,0 +1,137 @@
+{
+  "status": "RESEARCH_PARTIAL_LABEL_PILOT_PREPARED",
+  "source": "https://visual.ic.uff.br/en/cardio/ctfat/",
+  "valid_uid_series_examined": 9,
+  "valid_uid_instances_examined": 380,
+  "invalid_uid_instances_excluded": 498,
+  "complete_mapping_cases": 4,
+  "complete_mapping_slices": 166,
+  "source_patient_groups_total": 20,
+  "identity_evidence": "20 source folders each have one nonempty PatientID, 20 distinct IDs, no cross-folder ID; HMAC grouping is private and not independent identity adjudication",
+  "policy": "vl-mixed-ignore-v1: pure red=1; red-bearing mixed colors=2 ignore; other pixels=0",
+  "cases": [
+    {
+      "case_id": "vl-case-001",
+      "slice_count": 43,
+      "matched_slices": 41,
+      "status": "INCOMPLETE_OR_MISMATCHED; NO_VOLUME"
+    },
+    {
+      "case_id": "vl-case-002",
+      "slice_count": 42,
+      "matched_slices": 39,
+      "status": "INCOMPLETE_OR_MISMATCHED; NO_VOLUME"
+    },
+    {
+      "case_id": "vl-case-003",
+      "slice_count": 45,
+      "matched_slices": 0,
+      "status": "INCOMPLETE_OR_MISMATCHED; NO_VOLUME"
+    },
+    {
+      "case_id": "vl-case-004",
+      "slice_count": 41,
+      "matched_slices": 41,
+      "status": "MAPPED_BUT_MIXED_COLOR_REVIEW_REQUIRED",
+      "decoding_sensitivity_volumes_ml": {
+        "red_certain": 88.69781799316407,
+        "red_possible": 124.97688446044921,
+        "uncertain": 36.279066467285155
+      },
+      "translation_yx_pixels": [
+        [
+          62,
+          -21
+        ]
+      ],
+      "source_files_unchanged": true
+    },
+    {
+      "case_id": "vl-case-005",
+      "slice_count": 41,
+      "matched_slices": 41,
+      "status": "MAPPED_BUT_MIXED_COLOR_REVIEW_REQUIRED",
+      "decoding_sensitivity_volumes_ml": {
+        "red_certain": 90.32298431396484,
+        "red_possible": 117.84476623535156,
+        "uncertain": 27.52178192138672
+      },
+      "translation_yx_pixels": [
+        [
+          -16,
+          -33
+        ]
+      ],
+      "source_files_unchanged": true
+    },
+    {
+      "case_id": "vl-case-006",
+      "slice_count": 43,
+      "matched_slices": 43,
+      "status": "MAPPED_BUT_MIXED_COLOR_REVIEW_REQUIRED",
+      "decoding_sensitivity_volumes_ml": {
+        "red_certain": 88.54801940917969,
+        "red_possible": 119.0461212158203,
+        "uncertain": 30.498101806640626
+      },
+      "translation_yx_pixels": [
+        [
+          20,
+          -6
+        ]
+      ],
+      "source_files_unchanged": true
+    },
+    {
+      "case_id": "vl-case-007",
+      "slice_count": 43,
+      "matched_slices": 40,
+      "status": "INCOMPLETE_OR_MISMATCHED; NO_VOLUME"
+    },
+    {
+      "case_id": "vl-case-008",
+      "slice_count": 41,
+      "matched_slices": 41,
+      "status": "MAPPED_BUT_MIXED_COLOR_REVIEW_REQUIRED",
+      "decoding_sensitivity_volumes_ml": {
+        "red_certain": 78.40658111572266,
+        "red_possible": 104.50082702636719,
+        "uncertain": 26.09424591064453
+      },
+      "translation_yx_pixels": [
+        [
+          32,
+          15
+        ]
+      ],
+      "source_files_unchanged": true
+    },
+    {
+      "case_id": "vl-case-009",
+      "slice_count": 41,
+      "matched_slices": 40,
+      "status": "INCOMPLETE_OR_MISMATCHED; NO_VOLUME"
+    }
+  ],
+  "split": [
+    {
+      "case_id": "vl-case-004",
+      "partition": "training"
+    },
+    {
+      "case_id": "vl-case-005",
+      "partition": "validation"
+    },
+    {
+      "case_id": "vl-case-006",
+      "partition": "training"
+    },
+    {
+      "case_id": "vl-case-008",
+      "partition": "test"
+    }
+  ],
+  "full_volume_benchmark_eligible": false,
+  "training_executed": false,
+  "originals_modified": false
+}

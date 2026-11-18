@@ -180,7 +180,8 @@ def test_api_rejects_invalid_files_upload_limit_cross_origin_and_bad_hosts(tmp_p
         unsupported = client.post("/api/v1/studies/import", files={
             "files": ("payload.txt", b"x", "text/plain")
         })
-        assert unsupported.status_code == 415
+        assert unsupported.status_code == 422
+        assert unsupported.json()["details"]["rejected_file_count"] == 1
         oversized = client.post("/api/v1/studies/import", files={
             "files": ("large.dcm", valid_file.read_bytes(), "application/dicom")
         })
@@ -210,3 +211,85 @@ def test_invalid_request_does_not_echo_supplied_patient_like_value(tmp_path):
         })
         assert response.status_code == 422
         assert "SYNTHETIC-PHI-SHOULD-NOT-ECHO" not in response.text
+
+
+def test_folder_batch_import_accepts_extensionless_files_groups_series_and_preserves_workspaces(tmp_path):
+    source = tmp_path / "folder"
+    source.mkdir()
+    study_uid = generate_uid()
+    series_a, series_b = generate_uid(), generate_uid()
+    files = []
+    for z in reversed(range(44)):
+        files.append(write_slice(source / ("slice-a-" + str(z)), study_uid=study_uid,
+                                 series_uid=series_a, z=float(z)))
+    for z in reversed(range(4)):
+        files.append(write_slice(source / ("slice-b-" + str(z)), study_uid=study_uid,
+                                 series_uid=series_b, z=float(z)))
+    (source / "readme.txt").write_text("not DICOM", encoding="utf-8")
+    upload_files = [("files", ("../../untrusted-name", path.read_bytes(), "application/octet-stream"))
+                    for path in files]
+    upload_files.append(("files", ("notes.txt", b"not dicom", "text/plain")))
+    app = create_app(tmp_path / "storage")
+    with TestClient(app) as client:
+        first = client.post("/api/v1/studies/import", files=upload_files)
+        assert first.status_code == 200, first.text
+        payload = first.json()
+        assert payload["uploaded_file_count"] == 49
+        assert payload["valid_file_count"] == 48
+        assert payload["rejected_file_count"] == 1
+        assert payload["valid_series_count"] == 2
+        assert payload["issue_counts"]["NON_DICOM_FILES_SKIPPED"] == 1
+        assert {series["slice_count"] for series in payload["series"]} == {4, 44}
+        for series in payload["series"]:
+            geometry = client.get(f"/api/v1/series/{series['id']}/geometry").json()
+            assert geometry["origin_lps_mm"][2] == 0.0
+            assert geometry["slice_count"] == series["slice_count"]
+        first_ids = {study["id"] for study in payload["studies"]}
+        second = client.post("/api/v1/studies/import", files=upload_files)
+        assert second.status_code == 200
+        assert first_ids.isdisjoint({study["id"] for study in second.json()["studies"]})
+        assert len(client.get("/api/v1/studies").json()["items"]) == 2
+
+
+def test_import_rejects_irregular_geometry_without_creating_volume(tmp_path):
+    source = tmp_path / "irregular"
+    source.mkdir()
+    study_uid, series_uid = generate_uid(), generate_uid()
+    paths = [write_slice(source / ("slice" + str(i)), study_uid=study_uid,
+                         series_uid=series_uid, z=z) for i, z in enumerate((0.0, 1.0, 3.0))]
+    app = create_app(tmp_path / "storage")
+    with TestClient(app) as client:
+        response = client.post("/api/v1/studies/import", files=[
+            ("files", ("unimportant", path.read_bytes(), "application/octet-stream")) for path in paths
+        ])
+        assert response.status_code == 422
+        details = response.json()["details"]
+        assert details["valid_file_count"] == 0
+        assert details["rejected_file_count"] == 3
+        assert details["issue_counts"]["IRREGULAR_SLICE_SPACING"] == 1
+        assert details["series_results"][0]["status"] == "REJECTED"
+        assert client.get("/api/v1/studies").json()["items"] == []
+
+
+def test_overlay_refuses_mask_with_different_physical_geometry(tmp_path):
+    source = tmp_path / "synthetic"
+    source.mkdir()
+    files = make_dicom_series(source)
+    app = create_app(tmp_path / "storage")
+    with TestClient(app) as client:
+        response = client.post("/api/v1/studies/import", files=[
+            ("files", ("instance", path.read_bytes(), "application/dicom")) for path in files
+        ])
+        assert response.status_code == 200
+        series_id = response.json()["series"][0]["id"]
+        roi = client.post(f"/api/v1/series/{series_id}/roi", json={}).json()
+        repository = app.state.repository
+        record = repository.get_roi(roi["id"])
+        mask = repository.read_image(record["mask_file"])
+        mask.SetOrigin((1.0, 0.0, 0.0))
+        wrong_geometry_file = repository.write_image(mask, prefix="synthetic-mismatched")
+        with repository._connect() as db:
+            db.execute("UPDATE roi_revisions SET mask_file=? WHERE roi_id=?", (wrong_geometry_file, roi["id"]))
+        rendered = client.get(f"/api/v1/roi/{roi['id']}/mask.png?slice_index=0")
+        assert rendered.status_code == 409
+        assert "geometry" in rendered.json()["error"].lower()
