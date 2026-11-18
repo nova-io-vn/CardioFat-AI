@@ -19,6 +19,7 @@ from .preprocessing import (
     PreprocessingConfig,
     prepare_hu_volume,
 )
+from .progress import ProgressCallback
 
 
 @dataclass(frozen=True)
@@ -63,6 +64,7 @@ def _infer_scores(
     prepared: PreparedVolume,
     metadata: ModelMetadata,
     request: InferenceRequest,
+    progress: ProgressCallback | None = None,
 ) -> np.ndarray:
     volume = prepared.volume_zyx
     if request.patch is None:
@@ -76,6 +78,8 @@ def _infer_scores(
     ]
     accumulated = np.zeros((len(metadata.output_labels), *volume.shape), dtype=np.float32)
     weights = np.zeros(volume.shape, dtype=np.uint32)
+    total = int(np.prod([len(axis) for axis in starts]))
+    completed = 0
     for z in starts[0]:
         for y in starts[1]:
             for x in starts[2]:
@@ -85,6 +89,9 @@ def _infer_scores(
                 patch_scores = _validated_scores(patch_scores, len(metadata.output_labels), patch.size_zyx)
                 accumulated[:, z:ends[0], y:ends[1], x:ends[2]] += patch_scores
                 weights[z:ends[0], y:ends[1], x:ends[2]] += 1
+                completed += 1
+                if progress:
+                    progress("PREDICTING", completed, total)
     if np.any(weights == 0):
         raise ValueError("Patch inference left uncovered voxels")
     accumulated /= weights[np.newaxis, ...]
@@ -99,6 +106,7 @@ def run_inference(
     *,
     source_reference: str,
     device: str,
+    progress: ProgressCallback | None = None,
 ) -> InferenceResult:
     """Run a model on a Phase 1 HU image and return a validated binary target mask."""
     if not source_reference or len(source_reference) > 128:
@@ -112,11 +120,22 @@ def run_inference(
             raise ValueError("Physical spacing must come from the source image, not caller parameters")
         request = replace(request, parameters={**request.parameters,
                           "_source_spacing_zyx": tuple(reversed(image.GetSpacing()))})
+    if progress:
+        progress("PREPROCESSING", None, None)
     prepared = prepare_hu_volume(
         image, hu_status=request.hu_status, input_is_hu=request.input_is_hu,
         config=request.preprocessing, patch=request.patch,
     )
-    scores = _infer_scores(adapter, prepared, metadata, request)
+    setter = getattr(adapter, "set_progress_callback", None)
+    if setter:
+        setter(progress)
+    try:
+        scores = _infer_scores(adapter, prepared, metadata, request, progress)
+    finally:
+        if setter:
+            setter(None)
+    if progress:
+        progress("RESTORING_GEOMETRY", None, None)
     z0, y0, x0 = prepared.pad_before_zyx
     original_z, original_y, original_x = prepared.original_shape_zyx
     scores = scores[:, z0:z0 + original_z, y0:y0 + original_y, x0:x0 + original_x]
@@ -128,6 +147,8 @@ def run_inference(
     mask_array = (label_volume == metadata.target_label).astype(np.uint8)
     mask = sitk.GetImageFromArray(mask_array)
     mask.CopyInformation(image)
+    if progress:
+        progress("QUANTIFYING", None, None)
     measurement = measure_mask_volume(mask, image)
     if measurement.status != "VALID":
         raise ValueError("Model output geometry failed physical quantification validation")

@@ -51,7 +51,7 @@ from .services import (
     update_segmentation,
     windowed_slice_png,
 )
-from .settings import MAX_UPLOAD_BYTES, MAX_UPLOAD_FILES, STORAGE_DIR
+from .settings import MAX_UPLOAD_BYTES, MAX_UPLOAD_FILES, MAX_VOLUME_VOXELS, STORAGE_DIR
 
 logger = logging.getLogger("cardiofat.api")
 ROOT = Path(__file__).resolve().parents[2]
@@ -59,9 +59,12 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def create_app(storage_root: str | Path | None = None, *, max_upload_bytes: int = MAX_UPLOAD_BYTES,
                max_upload_files: int = MAX_UPLOAD_FILES,
+               max_volume_voxels: int = MAX_VOLUME_VOXELS,
                model_registry: ModelRegistry | None = None,
                model_config_path: str | Path | None = None) -> FastAPI:
     """Build an API app; tests can inject an isolated temporary storage root."""
+    if max_volume_voxels < 1:
+        raise ValueError("Volume voxel limit must be positive")
     app = FastAPI(
         title="CardioFat AI Local API",
         version="1.0.0",
@@ -83,6 +86,7 @@ def create_app(storage_root: str | Path | None = None, *, max_upload_bytes: int 
     app.add_middleware(RequestBodyLimit, max_bytes=max_upload_bytes + 1024 * 1024)
     app.state.max_upload_bytes = max_upload_bytes
     app.state.max_upload_files = max_upload_files
+    app.state.max_volume_voxels = max_volume_voxels
     app.state.inference_manager = InferenceJobManager(app.state.repository, model_registry)
     app.router.add_event_handler("shutdown", app.state.inference_manager.shutdown)
 
@@ -174,6 +178,7 @@ def create_app(storage_root: str | Path | None = None, *, max_upload_bytes: int 
             request.app.state.repository, files,
             max_upload_bytes=request.app.state.max_upload_bytes,
             max_upload_files=request.app.state.max_upload_files,
+            max_volume_voxels=request.app.state.max_volume_voxels,
         )
 
     @app.get("/api/v1/studies", tags=["studies"])
@@ -232,6 +237,30 @@ def create_app(storage_root: str | Path | None = None, *, max_upload_bytes: int 
         return Response(make_mask_png(request.app.state.repository, "ai_inference", inference_id,
                                       slice_index), media_type="image/png")
 
+    @app.get("/api/v1/series/{series_id}/scene3d", tags=["visualization"])
+    def scene3d(series_id: str, inference_id: str, request: Request,
+                slice_index: int | None = None, window_level: float = 50, window_width: float = 350):
+        from cardiofat.visualization.scene3d import build_scene
+
+        repository = request.app.state.repository
+        record = repository.get_ai_inference(inference_id)
+        if not record:
+            raise ServiceError(404, "AI inference not found")
+        if record["series_id"] != series_id:
+            raise ServiceError(409, "AI mask belongs to a different CT series")
+        if record["status"] != "COMPLETED" or not record.get("mask_file"):
+            raise ServiceError(409, "A completed AI mask is required for 3D display")
+        _, image = get_series(repository, series_id)
+        mask = repository.read_image(record["mask_file"])
+        try:
+            scene = build_scene(image, mask, slice_index=slice_index,
+                                window_level=window_level, window_width=window_width)
+        except ValueError as exc:
+            raise ServiceError(422, str(exc)) from exc
+        return {**scene, "series_id": series_id, "inference_id": inference_id,
+                "model_name": record["metadata"].get("model_name"),
+                "review_status": record["metadata"].get("review_status", "PENDING_REVIEW")}
+
     @app.get("/api/v1/series/{series_id}/segmentations", tags=["segmentation"])
     def list_series_segmentations(series_id: str, request: Request):
         get_series(request.app.state.repository, series_id)
@@ -251,7 +280,7 @@ def create_app(storage_root: str | Path | None = None, *, max_upload_bytes: int 
 
     @app.get("/api/v1/series/{series_id}/slices/{slice_index}", tags=["slices"])
     def slice_png(series_id: str, slice_index: int, request: Request,
-                  window_level: float = -500, window_width: float = 1500):
+                  window_level: float = 50, window_width: float = 350):
         series, image = get_series(request.app.state.repository, series_id)
         content = windowed_slice_png(image, slice_index, window_level, window_width,
                                      photometric=series["photometric_interpretation"])
@@ -404,6 +433,9 @@ def create_app(storage_root: str | Path | None = None, *, max_upload_bytes: int 
         return FileResponse(ROOT / "clients" / "web" / "index.html")
 
     app.mount("/assets", StaticFiles(directory=ROOT / "clients" / "web" / "assets"), name="web-assets")
+    from .workbench import register_workbench
+
+    register_workbench(app)
     return app
 
 

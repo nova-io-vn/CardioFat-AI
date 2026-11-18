@@ -553,6 +553,16 @@ Experiment: EXP-NNUNET2D-20261107-001, PLANNED. The local PyTorch build is CPU-o
 
 ## Authorized Colab execution update (2026-11-07)
 
+Later local-runtime note (2026-11-17): the missing `.venv` has been restored
+with Python 3.12.5 and torch 2.14.1+cu130 / torchvision 0.29.1+cu130, using
+the same pinned nnU-Net revision. CUDA autocast returned nonfinite probabilities
+on the synthetic reference fixture. The adapter now executes network patches
+in float32 and records the precision setting in its configuration. The patched
+CUDA adapter passed finite-output, source-HU and physical-grid checks on that
+fixture. No training, weights, labels, split or validation metrics changed.
+This is runtime verification, not clinical validation. See
+reports/training_preparation/STARTUP_REPAIR_20261117.md.
+
 Owner-authorized transfer of the 8-case development bundle completed; ZIP/manifest/file hashes and all 8 physical image/mask grids passed on Colab T4. PyPI nnunetv2 2.8.1 failed the ignore/HU fingerprint regression. The owner approved official source commit `4d545737e61fffe3399bcca83501e853b8cdec1a`; the fresh-interpreter regression passed after installation. Planning/preprocessing completed with the fixed fold-0 split.
 
 EXP-NNUNET2DPILOT-20261107-001 COMPLETED 20 epochs using official nnUNetTrainer_20epochs, no pretrained weights, Tesla T4. Total recorded training/validation QA time: 3749.14 s. Two partial-reference development validation cases yielded foreground-mean Dice 0.82448 and IoU 0.70426. These are not independent-test or complete-reference volume accuracy results. Both checkpoints and all artifact member hashes were verified. The frozen final checkpoint is integrated locally as EXPERIMENTAL on CPU. Ten unmapped cases remain excluded; both independent-test cases remain unevaluated. Clinical status: NOT_VALIDATED. See reports/training_preparation/PILOT20_TRAINING_AND_INTEGRATION_REPORT.md.

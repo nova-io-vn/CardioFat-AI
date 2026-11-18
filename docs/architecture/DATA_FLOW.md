@@ -1139,6 +1139,17 @@ Experiment: EXP-NNUNET2D-20261107-001, PLANNED. The local PyTorch build is CPU-o
 
 ## Completed pilot / local inference update (2026-11-07)
 
+### Local descriptive reporting (2026-11-18)
+
+Selected immutable mask → geometry-validated draft copy → backend physical
+measurement and selected-voxel HU statistics → deterministic versioned report
+draft → operator checklist/notes → recomputed preview → explicit acknowledgement
+→ new immutable mask/report revision → read-only saved report history.
+
+All mask and note changes invalidate preview approval. No external language
+model, patient-data transfer, clinical risk score or diagnosis is involved.
+HU/geometry/core volume formulas and model/checkpoint results are unchanged.
+
 Supersedes earlier NOT_RUN/RUNNING preparation states: EXP-NNUNET2DPILOT-20261107-001 completed 20 epochs. Validation on two partially labeled development cases: Dice 0.8244795, IoU 0.7042611. Holdout evaluation NOT_RUN. No complete-reference volume accuracy or clinical validation is established.
 
 The local nnU-Net adapter consumes HU ZYX once, passes backend-derived ZYX spacing to the official predictor, and uses its crop/resample/normalize/inverse transforms. Outer normalization and patching are rejected for this adapter. Output probabilities must match the original array dimensions; the validated mask receives the original LPS physical grid before volume measurement. Full manifest and checkpoint hashes are verified before trusted checkpoint deserialization. No weight download occurs.

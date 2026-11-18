@@ -8,6 +8,7 @@ from time import perf_counter
 
 from cardiofat.inference.models import ModelMetadata
 from cardiofat.inference.pipeline import InferenceRequest, run_inference
+from cardiofat.inference.progress import progress_record
 from cardiofat.inference.registry import ModelRegistry, ModelRegistryError
 
 from .repository import Repository
@@ -86,24 +87,42 @@ class InferenceJobManager:
     ) -> None:
         started = perf_counter()
         self.repository.update_ai_inference(inference_id, "RUNNING", {})
+        last_update = 0.0
+        last_stage = ""
+        last_percent = 0
+
+        def report(stage: str, completed: int | None = None, total: int | None = None) -> None:
+            nonlocal last_update, last_stage, last_percent
+            record = progress_record(stage, completed, total)
+            record["percent"] = max(last_percent, record["percent"])
+            now = perf_counter()
+            if stage == last_stage and now - last_update < .2 and completed != total:
+                return
+            self.repository.update_ai_inference(inference_id, "RUNNING", {"progress": record})
+            last_update, last_stage, last_percent = now, stage, record["percent"]
+
         try:
+            report("READING_CT")
             series = self.repository.get_series(series_id)
             if series is None:
                 raise ValueError("Source series is unavailable")
             image = self.repository.read_image(series["volume_file"])
             load_started = perf_counter()
+            report("LOADING_MODEL")
             metadata, adapter = self.registry.load(model_id, device)
             load_seconds = perf_counter() - load_started
             inference_started = perf_counter()
             result = run_inference(
-                image, adapter, metadata, request, source_reference=series_id, device=device,
+                image, adapter, metadata, request, source_reference=series_id, device=device, progress=report,
             )
             result.metadata.update({
+                "progress": progress_record("COMPLETED"),
                 "model_load_seconds": load_seconds,
                 "inference_and_quantification_seconds": perf_counter() - inference_started,
                 "job_processing_seconds": perf_counter() - started,
                 "timing_scope": "WORKER_START_TO_RESULT_BEFORE_PERSISTENCE_EXCLUDES_IMPORT_AND_QUEUE",
             })
+            report("SAVING")
             self.repository.update_ai_inference(
                 inference_id, "COMPLETED", result.metadata, result.mask,
             )

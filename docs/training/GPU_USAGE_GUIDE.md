@@ -2,6 +2,23 @@
 
 Trạng thái: EXPERIMENTAL / NOT_VALIDATED. Không thay đổi weights, nhãn hoặc split.
 
+## Runtime repair (2026-11-17)
+
+The missing `.venv` was recreated using Python 3.12.5. Double-click
+`start_cardiofat.bat`, or run `.\start_cardiofat.bat` in PowerShell. In PyCharm,
+run root `run_cardiofat.py` with `.venv\Scripts\python.exe`.
+
+The adapter now explicitly executes network patches in float32, with CUDA
+autocast disabled inside network forward. CUDA autocast returned nonfinite
+probabilities on a previously successful synthetic fixture; CPU and explicit
+CUDA float32 passed. Invalid outputs are still rejected. No automatic mask repair,
+CPU fallback, HU conversion, resampling change or weight change occurs.
+Configuration records `inference_precision: float32` and `cuda_autocast: false`.
+Upstream tiling, Gaussian accumulation and inverse transforms remain in use.
+Exact lower-level driver/kernel attribution is unresolved. Timing tables below
+are historical measurements, not guarantees for the repaired precision setting.
+See [repair verification](../../reports/training_preparation/STARTUP_REPAIR_20261117.md).
+
 ## Cấu hình máy đã kiểm tra
 
 - NVIDIA GeForce GTX 1650 Ti, VRAM 4 GB, driver 581.57.
@@ -17,7 +34,7 @@ Nguồn kiểm tra tương thích: [ma trận chính thức PyTorch](https://git
 2. Mở PowerShell tại thư mục dự án và chạy:
 
    ```powershell
-   .venv\Scripts\python.exe -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8879
+   .\start_cardiofat.bat
    ```
 
 3. Mở `http://127.0.0.1:8879` trong Chrome/Edge; nhấn Ctrl+F5 để nạp lại giao diện.
@@ -57,3 +74,7 @@ Chưa đo turnaround trên CT bệnh nhân mới. Một fixture đồng nhất r
 ## Bác sĩ cần kiểm chứng
 
 Đúng khoang EAT, ranh giới màng ngoài tim, vùng bỏ sót/gán nhầm, bao phủ lát cắt, artifact và sai số thể tích với reference đầy đủ. Model hiện là pilot 20 epoch; metric trên hai ca validation có nhãn một phần không chứng minh độ chính xác lâm sàng.
+
+## Ti?n ?? CUDA v? xem 3D
+
+Backend m?i ghi nh?n s? patch th?c s? ho?n t?t, ??ng b? CUDA tr??c khi b?o ho?n th?nh t?ng patch. Thanh % d?ng tr?ng s? c?c b??c, kh?ng ph?i ETA. Kh?i ??ng l?i backend ?? n?p thay ??i Python v? Ctrl+F5 tr?n Web. Khi ho?n t?t, m? **Xem m? 3D + CT tham chi?u**. Ph?n n?y d?ng WebGL c?a tr?nh duy?t ?? hi?n th?, kh?ng ch?y th?m model tim ho?c thay ??i checkpoint EAT.

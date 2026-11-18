@@ -96,6 +96,13 @@ class Repository:
                     id TEXT PRIMARY KEY, object_type TEXT NOT NULL, object_id TEXT NOT NULL,
                     archive_file TEXT NOT NULL, metadata_json TEXT NOT NULL, created_at TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS workbench_results (
+                    id TEXT PRIMARY KEY, series_id TEXT NOT NULL REFERENCES series(id),
+                    root_id TEXT NOT NULL, parent_id TEXT UNIQUE, revision INTEGER NOT NULL,
+                    preview_nonce TEXT NOT NULL UNIQUE, mask_file TEXT NOT NULL,
+                    report_json TEXT NOT NULL, created_at TEXT NOT NULL,
+                    UNIQUE(root_id, revision)
+                );
                 """
             )
             audit_columns = {row["name"] for row in db.execute("PRAGMA table_info(audit)")}
@@ -291,6 +298,9 @@ class Repository:
         inference_id, now = _id(), _now()
         metadata = {"inference_status": "PENDING", "review_status": "PENDING_REVIEW",
                     "expert_status": "UNVERIFIED", "clinical_status": "NOT_VALIDATED"}
+        from cardiofat.inference.progress import progress_record
+
+        metadata["progress"] = progress_record("QUEUED")
         with self._connect() as db:
             db.execute("INSERT INTO ai_inferences VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)",
                        (inference_id, series_id, model_id, device, "PENDING",

@@ -1,5 +1,18 @@
 # DATA DICTIONARY — CardioFat AI
 
+## Import resource diagnostics (2026-11-17)
+
+The following non-identifying fields apply to import rejection details:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `series_results[].volume_voxel_count` | integer | Rows × Columns × instance count for a series rejected by the volume budget |
+| `series_results[].max_volume_voxels` | positive integer | Effective configured per-series resource budget |
+| `details.max_volume_voxels` | positive integer | Effective budget when no series could be imported |
+
+These are resource diagnostics, not clinical measurements or data-quality labels.
+They contain no source DICOM UIDs, file names or patient tags.
+
 **Document path:** `docs/data/DATA_DICTIONARY.md`  
 **Project:** CardioFat AI  
 **Document type:** Data Dictionary  
@@ -817,4 +830,32 @@ Any implementation decision that changes the meaning of a field must be document
 
 ## Inference timing fields (2026-11-08)
 
+### Local report drafting fields (2026-11-18)
+
+| Field | Meaning |
+|---|---|
+| `report_review` | Operator checklist and bounded plain-text note; not expert verification |
+| `hu_statistics` | `AVAILABLE`/`NOT_AVAILABLE`, selected voxel count, HU mean/population std/min/max; descriptive only |
+| `original_ai_measurement` | Valid traced original-AI ID/count/mL, or null when not established |
+| `coverage_status` | Always `NOT_INDEPENDENTLY_VERIFIED`; array size does not prove complete anatomical coverage |
+| `narrative.engine` | `LOCAL_TEMPLATE`; no LLM or external request |
+| `narrative.template_version` | `cardiofat-measurement-report-v1` |
+| `narrative.sections` | Backend-generated technical scope, measurements, comparisons, HU, geometry and limitations |
+| `narrative.relative_change_from_source_percent` | Signed percent difference vs immediate source; null if source volume is zero; not volume error |
+| `narrative.status` | `DRAFT_PENDING_REVIEW` |
+| `narrative.review_identity` | `NOT_AUTHENTICATED` |
+| `narrative.patient_health_assessment` | `NOT_PERFORMED` |
+
+HU statistics are computed only from Phase-1-validated HU voxels selected by
+the binary mask, without any additional rescale. Empty masks have no HU
+statistics. Backend measurement decimals are stored without display rounding.
+Saved report JSON and MHA remain immutable per revision; reported workflow,
+expert and clinical status do not change when a checklist says `CHECKED`.
+
 All values are measured seconds, not ETAs. model_load_seconds covers model loading/checks when uncached; inference_and_quantification_seconds covers preprocessing, prediction, restoration, validation and measurement. job_processing_seconds covers worker execution through result construction before persistence. timing_scope: WORKER_START_TO_RESULT_BEFORE_PERSISTENCE_EXCLUDES_IMPORT_AND_QUEUE. Upload/import, queue time and rendering are excluded. Device remains explicit cpu/cuda. Clinical status remains NOT_VALIDATED.
+
+## Inference progress and 3D preview (2026-11-08)
+
+`metadata.progress`: `stage` workflow enum; `percent` integer 0..100; nullable `completed_units`/`total_units`; `unit` patch or null; `basis=WEIGHTED_WORKFLOW_STAGES_AND_COMPLETED_PATCHES`; `is_eta=false`. FAILED jobs retain their last progress, not 100. COMPLETED jobs persist 100 after saving results.
+
+3D scene geometry uses XYZ LPS millimetres and row-major source direction. Positions/normals float32 and indices uint32 are base64 little-endian. Reference grayscale is uint8. `display_step_size` records surface approximation; `measurement_source=ORIGINAL_BINARY_VOXEL_GRID`. `heart_mask_available=false` explicitly distinguishes CT reference planes from a heart mask. Scene coordinates are display data, never reference annotations.

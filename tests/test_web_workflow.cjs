@@ -58,6 +58,12 @@ async function check() {
   assert.equal(get('exportAIButton').disabled, false);
   assert.equal(get('aiVolume').textContent, '12.50 mL');
   assert.ok(get('aiStatus').textContent.includes('hoàn tất'));
+  assert.equal(get('aiProgressValue').textContent, '100%');
+  vm.runInContext("showAIProgress({status:'RUNNING', metadata:{progress:{stage:'PREDICTING',percent:36,completed_units:1,total_units:3}}});", context);
+  assert.equal(get('aiProgressValue').textContent, '36%');
+  vm.runInContext("state.sceneKey = 'other|job'; state.sceneLoading = true; syncWorkflow();", context);
+  assert.equal(get('scene3DPanel').hidden, true, 'Changing result hides pending stale scene');
+  vm.runInContext('state.sceneLoading = false;', context);
   failed = true;
   await run();
   assert.equal(jobs, 2);

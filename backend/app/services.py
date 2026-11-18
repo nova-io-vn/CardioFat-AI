@@ -92,10 +92,13 @@ async def import_dicom_uploads(repository: Repository, uploads: list[Any], *,
                     continue
                 headers = [read_dicom(path, stop_before_pixels=True) for path in group.files]
                 rows, columns = int(headers[0].Rows), int(headers[0].Columns)
-                if rows * columns * len(headers) > max_volume_voxels:
+                volume_voxels = rows * columns * len(headers)
+                if volume_voxels > max_volume_voxels:
                     issues["VOLUME_SIZE_LIMIT"] = issues.get("VOLUME_SIZE_LIMIT", 0) + 1
                     series_results.append({"status": "REJECTED", "instance_count": len(group.files),
-                                           "issue_codes": ["VOLUME_SIZE_LIMIT"]})
+                                           "issue_codes": ["VOLUME_SIZE_LIMIT"],
+                                           "volume_voxel_count": volume_voxels,
+                                           "max_volume_voxels": max_volume_voxels})
                     continue
                 volume = load_series(group, validation_result=validation)
                 geometry = volume.image
@@ -135,13 +138,17 @@ async def import_dicom_uploads(repository: Repository, uploads: list[Any], *,
                                        "issue_codes": ["SERIES_LOAD_FAILED"]})
     rejected_file_count = max(0, len(uploads) - valid_file_count)
     if not imported_series:
+        size_limited = bool(issues.get("VOLUME_SIZE_LIMIT"))
         message = ("No valid DICOM series found" if not discovery.series else
                    "No series passed DICOM geometry and pixel validation")
-        raise ServiceError(422, message,
+        if size_limited:
+            message = "No CT series imported; one or more volumes exceed the configured voxel limit"
+        raise ServiceError(413 if size_limited else 422, message,
                            {"uploaded_file_count": len(uploads), "valid_file_count": 0,
                             "readable_dicom_file_count": len(uploads) - discovery.non_dicom_files,
                             "rejected_file_count": len(uploads), "issue_counts": issues,
-                            "series_results": series_results})
+                            "series_results": series_results,
+                            "max_volume_voxels": max_volume_voxels})
     return {
         "studies": [_public_study(repository.get_study(study_id))
                     for study_id in dict.fromkeys(studies.values())],

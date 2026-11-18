@@ -31,8 +31,8 @@
         <div id="importStatus" class="metadata" aria-live="polite"></div>
       </section>
       <section class="panel">
-        <div class="section-heading"><h2>Ca & series</h2><button id="refreshButton" class="compact" title="Nạp lại danh sách ca đã import">Làm mới</button></div>
-        <p>Chọn series để mở ảnh CT. Không hiển thị tên bệnh nhân.</p>
+        <div class="section-heading"><h2>Ca CT đã nạp</h2><button id="refreshButton" class="compact" title="Nạp lại danh sách ca đã import">Làm mới</button></div>
+        <p>Chọn <strong>bộ ảnh</strong> để mở CT. Một ca có thể có nhiều bộ ảnh (series); mã hiển thị chỉ dùng trong ứng dụng.</p>
         <div id="studyList" class="study-list"></div>
       </section>
       <section class="panel" id="seriesPanel" hidden>
@@ -42,23 +42,84 @@
       <details class="panel help-panel"><summary>Cách thao tác trên ảnh</summary><p>Cuộn chuột: chuyển lát.<br>Ctrl + cuộn: zoom.<br>Giữ chuột giữa: pan.<br>Giữ chuột phải: Window/Level.<br>Chọn HU probe rồi bấm ảnh để đọc HU.</p></details>
     </aside>
     <section class="workspace">
+      <div class="workspace-viewbar"><div><strong>Không gian kiểm tra &amp; chỉnh sửa</strong><small>Mask gốc được giữ nguyên · Bản nháp chỉ lưu khi bạn xác nhận</small></div><div class="view-switch" role="group" aria-label="Chế độ xem"><button data-workspace-view="2d" aria-pressed="true">2D</button><button data-workspace-view="3d" aria-pressed="false">3D</button><button data-workspace-view="both" aria-pressed="false">2D + 3D</button></div></div>
       <div class="viewer-layout">
+        <div id="imageWorkspace" class="image-workspace" data-view="2d">
         <section class="ct-panel" aria-label="CT viewer">
-          <div class="section-heading viewer-heading"><h1>CT axial</h1><span class="eyebrow">HU & PHYSICAL GEOMETRY</span></div>
+          <div class="section-heading viewer-heading"><div><h1>Đối chiếu CT & phân đoạn</h1><div id="activeCaseLabel" class="metadata">Chưa chọn ca CT</div></div><span class="eyebrow">CÙNG LÁT · CÙNG GEOMETRY</span></div>
           <div class="toolbar viewer-tools">
-            <label>Công cụ<select id="toolSelect"><option value="pan">Pan / di chuyển</option><option value="probe">HU probe</option><option value="brush">Vẽ mask — nâng cao</option><option value="erase">Xóa mask — nâng cao</option><option value="polygon">Polygon thêm — nâng cao</option><option value="polygon_erase">Polygon xóa — nâng cao</option></select></label>
-            <label>Level<input id="windowLevel" type="number" value="-500"></label><label>Width<input id="windowWidth" type="number" min="1" value="1500"></label>
+            <label>Công cụ<select id="toolSelect"><option value="pan">Pan / di chuyển</option><option value="probe">HU probe</option><option value="brush">Vẽ thêm</option><option value="erase">Tẩy mask</option><option value="polygon">Polygon thêm</option><option value="polygon_erase">Polygon xóa</option><option value="component_erase">Xóa vùng liên thông 2D</option></select></label>
+            <label>Level<input id="windowLevel" type="number" value="50"></label><label>Width<input id="windowWidth" type="number" min="1" value="350"></label>
             <button id="applyWindow">Áp dụng W/L</button><button id="resetWL" class="quiet">Reset W/L</button>
+            <label>Hiển thị<select id="comparisonMode"><option value="compare">CT gốc | CT + AI</option><option value="overlay">Một khung · ROI / baseline / AI</option></select></label>
           </div>
+          <div class="tool-strip" role="group" aria-label="Công cụ mask">
+            <button data-edit-tool="pan">Di chuyển</button><button data-edit-tool="probe" title="Bật công cụ rồi rê chuột trên CT để đọc HU gốc và tọa độ">Đo HU · rê chuột</button>
+            <button data-edit-tool="brush">Vẽ thêm</button><button data-edit-tool="erase">Tẩy</button>
+            <button data-edit-tool="polygon">Vẽ polygon</button><button data-edit-tool="polygon_erase">Cắt vùng polygon</button>
+            <button data-edit-tool="component_erase" title="Xóa vùng liên thông 4 hướng trên lát đang xem; có Undo">Xóa vùng liên thông · 2D</button>
+          </div>
+          <div class="toolbar editor-tools workbench-editor">
+            <button id="newROIButton">Tạo ROI mới</button>
+            <label>Cỡ bút<input id="brushSize" type="number" min="1" max="80" value="5"></label>
+            <button id="undoButton">Undo</button><button id="redoButton">Redo</button><button id="clearEditButton" class="danger" title="Xóa mask trên lát hiện tại; có thể Undo trước khi lưu">Xóa mask lát này</button><button id="saveMaskButton" class="primary">Tính &amp; xem báo cáo nháp</button>
+          </div>
+          <div id="comparisonGrid" class="comparison-grid">
+          <section id="referencePane" class="image-pane" aria-label="CT gốc không segmentation">
+            <div class="pane-heading"><strong>CT gốc</strong><span>Không overlay · chỉ đọc</span></div>
+            <div class="viewer-shell" id="referenceShell" tabindex="0" aria-label="CT gốc; điều khiển đồng bộ với ảnh có mask">
+              <canvas id="referenceViewer" width="512" height="512" aria-label="CT gốc không chứa mask"></canvas>
+              <div id="referenceEmpty" class="pane-empty">Ảnh CT gốc sẽ hiển thị ở đây</div>
+            </div>
+          </section>
+          <section class="image-pane" aria-label="CT và segmentation overlay">
+          <div class="pane-heading"><strong id="resultPaneTitle">CT + mask AI</strong><span id="comparisonStatus">Chưa có mask AI</span></div>
           <div class="viewer-shell" id="viewerShell" tabindex="0" aria-label="CT viewport; wheel changes slice, Ctrl-wheel zooms">
+            <button id="fullscreenViewer" class="image-fullscreen-button" type="button" aria-pressed="false" title="Phóng riêng ảnh CT để chỉnh sửa và đo; Esc để thoát">⛶ Phóng to ảnh</button>
             <canvas id="viewer" width="512" height="512" aria-label="Axial CT viewer"></canvas>
             <div id="emptyState"><div><span class="empty-icon">CT</span><h2>Chưa mở ảnh CT</h2><p>Nạp folder ở bên trái, sau đó chọn một series hợp lệ.</p><small>Không cần vẽ ROI để chạy model AI hiện tại.</small></div></div>
           </div>
+          </section>
+          </div>
+          <div class="comparison-note"><span class="sync-dot"></span>Đồng bộ lát cắt, W/L, zoom & pan · <span class="mask-key"></span>Mask AI thử nghiệm · Dùng công tắc “Hiện mask AI” để đối chiếu thêm.</div>
           <div class="slice-bar"><label>Lát cắt <strong id="sliceLabel">0 / 0</strong></label><input id="sliceSlider" type="range" min="0" max="0" value="0" aria-label="Chọn lát CT"></div>
-          <div class="toolbar navigation-tools"><button id="zoomOut" aria-label="Thu nhỏ">−</button><input id="zoom" type="range" min="50" max="500" value="100" aria-label="Zoom"><span id="zoomLabel">100%</span><button id="zoomIn" aria-label="Phóng to">+</button><button id="resetView">Reset khung nhìn</button></div>
-          <div class="readout"><span id="probeReadout">HU probe: chọn công cụ và bấm ảnh CT</span><span id="geometryStatus">Chưa mở series</span></div>
+          <div class="toolbar navigation-tools"><button id="zoomOut" aria-label="Thu nhỏ">−</button><input id="zoom" type="range" min="50" max="500" value="100" aria-label="Zoom"><span id="zoomLabel" title="100% = vừa khung; không phải tỷ lệ đo thực tế">100%</span><button id="zoomIn" aria-label="Phóng to">+</button><button id="resetView">Vừa khung</button></div>
+          <div class="readout"><span id="probeReadout">Đo HU: chọn nút rồi rê chuột trên ảnh CT</span><span id="geometryStatus">Chưa mở series</span><span id="fullscreenStatus" role="status"></span></div>
         </section>
+      <section id="scene3DPanel" class="scene3d-panel" hidden aria-label="Mỡ 3D và CT tham chiếu">
+        <div class="section-heading"><h2>Mask 3D & CT tham chiếu</h2><button id="close3DButton" class="compact">Đóng 3D</button></div>
+        <div class="scene-reference"><span id="sceneReferenceInfo" class="metadata">Chưa dựng preview</span><button id="refresh3DButton" class="compact">Cập nhật theo lát CT đang xem</button></div>
+        <div class="toolbar scene-controls"><label><input id="show3DFat" type="checkbox" checked> Mask đang xem</label><label><input id="show3DCT" type="checkbox" checked> CT tham chiếu</label><label>Độ phủ mask<input id="opacity3D" type="range" min="20" max="100" value="95"></label><label>Độ phủ CT<input id="opacity3DCT" type="range" min="0" max="60" value="18"></label></div>
+        <div class="toolbar scene-presets"><span>Góc nhìn LPS</span><button data-scene-view="oblique">Góc xiên</button><button data-scene-view="xy">XY</button><button data-scene-view="xz">XZ</button><button data-scene-view="yz">YZ</button><button id="fit3DMask">Căn theo mask</button><button id="fit3DCT">Toàn bộ CT</button><button id="reset3DButton">Đặt lại</button></div>
+        <div class="scene-stage"><div class="scene-legend"><span><i class="fat-swatch"></i>Mask đang xem</span><span><i class="ct-swatch"></i>CT tham chiếu</span><span>LPS · mm</span></div>
+        <canvas id="scene3DCanvas" tabindex="0" aria-label="3D preview; drag to rotate, wheel to zoom, arrows to rotate, Home to reset"></canvas>
+        <div class="scene-axis-key">L+ = trái · P+ = sau · S+ = trên<br>Góc nhìn chỉ đổi cách hiển thị, không đổi geometry.</div></div>
+        <div id="scene3DStatus" class="metadata" role="status"></div>
+        <p class="scope-note">Kéo chuột để xoay · Cuộn để zoom · LPS, đơn vị mm. Đây là mask đang xem và CT tham chiếu, <strong>không phải mask tim đã phân đoạn</strong>. Thể tích do backend đo trên voxel gốc, không đo trên bề mặt 3D.</p>
+      </section>
+        </div>
         <aside class="result-sidebar">
+          <section class="panel workbench-panel">
+            <div class="section-heading"><h2>Chỉnh sửa &amp; tính toán</h2><span class="eyebrow">BẢN NHÁP</span></div>
+            <label>Nguồn mask<select id="draftSourceSelect"><option value="empty_roi">ROI mới · vẽ thủ công</option></select></label>
+            <div class="button-row"><button id="openDraftButton">Mở bản chỉnh</button><button id="editAICopyButton">Chỉnh bản sao AI</button></div>
+            <div id="draftStatus" class="metadata" role="status">Chọn nguồn để bắt đầu. Không ghi đè mask gốc.</div>
+            <label>Lý do chỉnh<select id="draftReason"><option value="TECHNICAL_REVIEW">Kiểm tra kỹ thuật</option><option value="REMOVE_FALSE_POSITIVE">Xóa vùng gán dư</option><option value="ADD_MISSING_REGION">Bổ sung vùng thiếu</option><option value="BOUNDARY_CORRECTION">Chỉnh ranh giới</option><option value="MANUAL_ROI">Vẽ ROI thủ công</option></select></label>
+            <label><input id="showDraftMask" type="checkbox" checked> Hiện mask đang chỉnh</label>
+            <details class="report-authoring"><summary>Checklist &amp; ghi chú báo cáo</summary>
+              <p>Ghi nhận tự khai của người thao tác; chưa xác thực danh tính chuyên gia. Không nhập tên, mã bệnh nhân hoặc thông tin định danh.</p>
+              <label>Ranh giới giải phẫu<select id="reportAnatomy"><option value="NOT_ASSESSED">Chưa kiểm tra</option><option value="CHECKED">Đã xem theo tự khai</option><option value="NEEDS_REVISION">Cần chỉnh / xem lại</option></select></label>
+              <label>Độ đầy đủ phạm vi CT<select id="reportCoverage"><option value="NOT_ASSESSED">Chưa kiểm tra</option><option value="CHECKED">Đã xem theo tự khai</option><option value="NEEDS_REVISION">Cần chỉnh / xem lại</option></select></label>
+              <label>Chất lượng ảnh / artifact<select id="reportArtifacts"><option value="NOT_ASSESSED">Chưa kiểm tra</option><option value="CHECKED">Đã xem theo tự khai</option><option value="NEEDS_REVISION">Cần chỉnh / xem lại</option></select></label>
+              <label>Ghi chú người dùng · chưa xác minh<textarea id="reportNote" rows="3" maxlength="2000" placeholder="Nhận xét về mask, vùng cần xem lại; không nhập thông tin định danh."></textarea></label>
+            </details>
+            <div class="measurement"><span id="draftMeasureLabel">Thể tích bản đang xem</span><strong id="draftVolume">—</strong><small id="draftMeasureStatus">Chưa tính · đơn vị mL</small></div>
+            <button id="calculateDraftButton" class="primary full">Tính lại thể tích</button>
+            <button id="previewReportButton" class="full">Xem báo cáo trước khi lưu</button>
+            <button id="discardDraftButton" class="quiet full">Đóng bản nháp · không lưu</button>
+            <div class="report-history"><label>Báo cáo đã lưu · theo revision<select id="savedReportSelect"><option value="">Chưa có báo cáo</option></select></label><button id="viewSavedReportButton" class="full">Xem báo cáo đã lưu</button></div>
+            <p class="scope-note">Tính toán trên toàn bộ mask 3D. Vùng chưa chỉnh giữ nguyên theo nguồn. Lưu bản nháp không đồng nghĩa chuyên gia xác nhận EAT.</p>
+          </section>
           <section class="panel ai-panel">
             <div class="section-heading"><h2>Phân đoạn AI</h2><span class="eyebrow">BƯỚC 3</span></div>
             <p>Chạy trên series đang mở. Không cần nhập ngưỡng HU.</p>
@@ -66,16 +127,29 @@
             <label>Thiết bị<select id="aiDevice"><option value="cpu">CPU</option><option value="cuda" selected>CUDA (GPU)</option></select></label>
             <button id="runAIButton" class="primary full" disabled>Chạy AI segmentation</button>
             <progress id="aiProgress" max="100" hidden aria-label="AI đang xử lý"></progress>
+            <div id="aiProgressDetails" class="progress-details" hidden aria-live="polite"><strong id="aiProgressValue">0%</strong><span id="aiProgressStage">Đang chờ</span><small id="aiProgressUnits"></small></div>
             <div id="aiStatus" class="metadata" role="status">Chưa mở series</div>
           </section>
           <section class="panel result-panel">
-            <div class="section-heading"><h2>Kết quả</h2><span class="eyebrow">BƯỚC 4</span></div>
+            <div class="section-heading"><h2>AI gốc · đối chiếu</h2><span class="eyebrow">BƯỚC 4</span></div>
             <label>Lần chạy<select id="aiResultSelect"><option value="">Chưa có kết quả</option></select></label>
+            <button id="draftAIReportButton" class="full">Soạn báo cáo đo lường từ AI</button>
             <button id="refreshAIResults" class="compact full" disabled>Cập nhật kết quả</button>
-            <div class="measurement"><span>Thể tích mask dự đoán</span><strong id="aiVolume">—</strong><small id="aiElapsed">Chưa có phép đo</small></div>
+            <div class="measurement"><span>Thể tích mask AI gốc</span><strong id="aiVolume">—</strong><small id="aiElapsed">Chưa có phép đo</small></div>
             <div class="overlay-options"><label><input id="showAI" type="checkbox" checked> Hiện mask AI</label><label>Độ phủ<input id="opacity" type="range" min="0" max="100" value="45"></label></div>
             <div id="aiSummary" class="metadata">Kết quả AI cần được kiểm tra trước khi sử dụng.</div>
-            <button id="exportAIButton" class="full" disabled>Xuất kết quả AI</button>
+            <dl class="result-details">
+              <div><dt>Số voxel mask</dt><dd id="resultVoxels">—</dd></div>
+              <div><dt>Thể tích voxel</dt><dd id="resultVoxelVolume">—</dd></div>
+              <div><dt>Geometry</dt><dd id="resultGeometry">Chưa có kết quả</dd></div>
+              <div><dt>Kích thước CT</dt><dd id="resultDimensions">—</dd></div>
+              <div><dt>Spacing (mm)</dt><dd id="resultSpacing">—</dd></div>
+              <div><dt>Model / phiên bản</dt><dd id="resultModel">—</dd></div>
+              <div><dt>Thiết bị</dt><dd id="resultDevice">—</dd></div>
+              <div><dt>Review</dt><dd id="resultReview">Chưa kiểm tra</dd></div>
+            </dl>
+            <button id="build3DButton" class="full" disabled>Xem mỡ 3D + CT tham chiếu</button>
+            <button id="exportAIButton" class="full" disabled>Xuất mask AI gốc</button>
             <p class="experimental">EXPERIMENTAL · Chưa xác thực lâm sàng</p>
           </section>
         </aside>
@@ -83,16 +157,8 @@
       <details id="advancedPanel" class="advanced-panel">
         <summary><span>ROI thủ công, baseline & review</span><small>Nâng cao · Không bắt buộc để chạy AI</small></summary>
         <div class="advanced-content">
-          <p class="scope-note">Các công cụ dưới đây chỉnh ROI / baseline được chọn, không chỉnh trực tiếp kết quả AI. Thao tác Accept không xác nhận ground truth.</p>
-          <div class="toolbar editor-tools">
-            <button id="newROIButton">Tạo ROI mới</button>
-            <label>ROI<select id="roiSelect"><option value="">Chọn ROI</option></select></label>
-            <label>Baseline<select id="segSelect"><option value="">Chọn baseline</option></select></label>
-            <label>Đối tượng chỉnh<select id="editTarget"><option value="roi">Manual ROI</option><option value="segmentation">Baseline mask</option></select></label>
-            <label>Cỡ bút<input id="brushSize" type="number" min="1" max="80" value="5"></label>
-            <label><input id="showROI" type="checkbox" checked> Hiện ROI</label><label><input id="showSeg" type="checkbox" checked> Hiện baseline</label>
-            <button id="undoButton">Undo</button><button id="redoButton">Redo</button><button id="clearEditButton" class="danger" title="Xóa mask trên lát hiện tại; có thể Undo trước khi lưu">Xóa mask lát này</button><button id="saveMaskButton" class="primary">Lưu revision</button>
-          </div>
+          <p class="scope-note">Chỉnh bản sao AI/ROI ở khu vực chính. Review và export cũ dưới đây chỉ áp dụng cho ROI/baseline cũ; không xác nhận ground truth hay bản chỉnh mới.</p>
+          <div class="toolbar"><label>ROI cũ<select id="roiSelect"><option value="">Chọn ROI</option></select></label><label>Baseline cũ<select id="segSelect"><option value="">Chọn baseline</option></select></label><label>Đối tượng cũ<select id="editTarget"><option value="roi">Manual ROI</option><option value="segmentation">Baseline mask</option></select></label><label><input id="showROI" type="checkbox" checked> Hiện ROI cũ</label><label><input id="showSeg" type="checkbox" checked> Hiện baseline cũ</label></div>
           <section class="review-panel">
             <div class="baseline-form"><h2>Threshold baseline — thử nghiệm</h2><p>Cần ROI không rỗng và ngưỡng được cung cấp rõ ràng; đây không phải model AI.</p><label>Lower HU<input id="lowerHU" type="number" step="any" placeholder="required"></label><label>Upper HU<input id="upperHU" type="number" step="any" placeholder="required"></label><label>Hậu xử lý<select id="postprocessing"><option>none</option><option>opening</option><option>closing</option><option>largest_component</option></select></label><button id="runBaseline">Chạy baseline</button><div id="segSummary"></div></div>
             <div class="actions"><h2>Review ROI / baseline đang chọn</h2><p>Đây là chấp nhận trong workflow, không xác nhận protocol hay clinical validation.</p><div class="button-row"><button data-review="SAVE_DRAFT">Lưu nháp</button><button data-review="BEGIN_REVIEW">Bắt đầu review</button><button data-review="ACCEPT">Chấp nhận workflow</button><button data-review="REQUEST_REVISION">Yêu cầu sửa</button><button data-review="REJECT" class="danger">Từ chối</button></div><div id="reviewState" class="metadata">Expert: UNVERIFIED · Clinical: NOT_VALIDATED</div><h3>Lịch sử</h3><ol id="historyList"></ol><button id="exportButton">Xuất ROI / baseline + manifest</button></div>
@@ -102,6 +168,20 @@
       <div id="toast" role="status" aria-live="polite"></div>
     </section>
   </main>
+  <script src="/assets/scene3d.js" defer></script>
+  <section id="reportPreviewPanel" class="report-preview" hidden role="dialog" aria-modal="true" aria-labelledby="reportPreviewTitle">
+    <div class="report-sheet"><div class="section-heading"><div><span id="reportPreviewEyebrow" class="eyebrow">PREVIEW · CHƯA GHI DB</span><h2 id="reportPreviewTitle">Báo cáo bản nháp</h2></div><button id="closeReportButton">Quay lại chỉnh</button></div>
+      <p class="experimental">EXPERIMENTAL · Chưa xác thực lâm sàng · Không phải kết luận chẩn đoán</p>
+      <p class="report-engine">SOẠN THEO MẪU CỤC BỘ · Không dùng OpenAI/API · Không chẩn đoán hoặc phân loại nguy cơ tim mạch</p>
+      <dl id="reportPreviewFields" class="report-fields"></dl><ul id="reportPreviewWarnings"></ul>
+      <section id="reportNarrative" class="report-narrative" aria-label="Bản mô tả số đo"></section>
+      <section class="report-operator"><h3>Checklist &amp; ghi chú người thao tác · chưa xác minh</h3><p id="reportReviewSummary"></p><p id="reportNotePreview"></p></section>
+      <label class="report-ack"><input id="reportAcknowledge" type="checkbox"> Tôi đã xem số liệu và đồng ý lưu revision này ở trạng thái bản nháp.</label>
+      <div class="button-row"><button id="confirmReportSave" class="primary" disabled>Xác nhận lưu mask &amp; báo cáo vào DB</button><span id="reportSaveStatus" role="status"></span></div>
+    </div>
+  </section>
   <script src="/assets/app.js" defer></script>
+  <script src="/assets/review-workspace.js" defer></script>
+  <script src="/assets/fullscreen.js" defer></script>
 </body>
 </html>

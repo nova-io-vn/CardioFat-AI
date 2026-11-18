@@ -1,5 +1,52 @@
 # CardioFat AI
 
+## Quick start (Windows)
+
+### Local measurement report drafts
+
+After a completed inference, click **Soạn báo cáo đo lường từ AI**. The viewer
+opens an editable copy and generates a local, deterministic report from backend
+measurements. Add observations under **Checklist & ghi chú báo cáo**, preview
+again, then explicitly acknowledge before saving a new immutable revision.
+Use **Báo cáo đã lưu · theo revision** to reopen a saved report read-only.
+Reports include physical volume, source/original-AI comparisons when traceable,
+HU statistics, geometry and limitations. These are descriptive draft reports,
+not cardiac diagnoses or risk scores. No API key, external AI call, dependency
+installation or patient-data upload is involved. Checklist entries are
+unauthenticated operator observations and do not confer expert verification.
+Restart the backend after updating Python code and refresh the browser with Ctrl+F5.
+
+Double-click **`start_cardiofat.bat`** in the project folder, or run:
+
+```powershell
+.\start_cardiofat.bat
+```
+
+The launcher uses `.venv`, starts the local backend at `http://127.0.0.1:8879`,
+and opens the Web viewer after its health check succeeds. Keep the terminal open;
+Ctrl+C stops the server. It reuses an existing healthy instance without starting
+another server. If another application occupies the port, use
+`.\start_cardiofat.bat --port 8880`.
+
+For PyCharm, select `.venv\Scripts\python.exe` as the project interpreter and
+run the root **`run_cardiofat.py`** file, rather than `backend/app/main.py`.
+See [local setup and troubleshooting](docs/training/LOCAL_APPLICATION_TEST_GUIDE.md).
+
+The Web viewer now opens synchronized **original CT / CT + AI mask** panes.
+Slice, W/L, zoom and pan are shared; the original pane is read-only and has no
+mask layers. The single-pane mode retains ROI/baseline editing. The 3D preview
+adds mask/CT camera fitting, LPS view presets and separate CT opacity. Imported
+studies appear as short internal case codes with readable series entries and
+import times. Refresh with Ctrl+F5 to load these frontend changes.
+See [comparison and 3D verification scope](reports/training_preparation/COMPARISON_VIEWER_UX_20261117.md).
+
+The default import resource budget now permits up to 67,108,864 voxels per
+validated series, including the checked 188-slice 512×512 case. Oversized-series
+errors report the actual voxel count and budget instead of implying invalid
+DICOM. `CARDIOFAT_MAX_VOLUME_VOXELS` can override the positive budget before
+backend startup; byte/file-count limits and geometry validation still apply.
+See [import-fix evidence](reports/training_preparation/DIASTOLIC1_IMPORT_FIX_20261117.md).
+
 **AI-assisted Epicardial Adipose Tissue (EAT) Segmentation and Quantification from Cardiac CT**
 
 > Research prototype / MVP — not a standalone diagnostic system.
@@ -361,3 +408,7 @@ See [Vietnamese GPU usage guide](docs/training/GPU_USAGE_GUIDE.md) and [measured
 ### Web workflow refresh (2026-11-08)
 
 The Web workspace follows Import CT → Open series → Run AI → Review/export. ROI/baseline tools are retained under the advanced disclosure. Buttons now share workflow guards for loading/importing, active AI jobs, dirty masks and save operations. See [updated button guide](docs/training/WEB_BUTTONS_QUICK_GUIDE.md) and [verification scope](reports/training_preparation/WEB_UX_REDESIGN_20261108.md). Ctrl+F5 loads the updated HTML/CSS/JavaScript; no dependency installation or model retraining is needed.
+
+## M? 3D v? ti?n ?? AI (2026-11-08)
+
+Kh?i ??ng l?i backend v? nh?n Ctrl+F5 tr?n Chrome. Sau khi AI ho?n t?t, ch?n **Xem m? 3D + CT tham chi?u**: k?o ?? xoay, wheel ?? zoom, b?t/t?t m?t c?t CT v? reset g?c nh?n. ??y l? b? m?t mask d? ?o?n k?m ba m?t c?t CT, ch?a ph?i mask to?n b? tim. Th? t?ch v?n ???c ?o t? mask g?c v? physical geometry. Thanh % ph?n ?nh c?c b??c x? l? v? patch th?c s? ho?n t?t, kh?ng ph?i th?i gian c?n l?i. Xem [ki?n tr?c](docs/architecture/SCENE3D_AND_PROGRESS.md) v? [h??ng d?n n?t](docs/training/WEB_BUTTONS_QUICK_GUIDE.md).

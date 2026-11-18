@@ -11,8 +11,23 @@ from typing import Any
 
 import numpy as np
 
+from .progress import ProgressCallback
+
 PINNED_COMMIT = "4d545737e61fffe3399bcca83501e853b8cdec1a"
 SPACING_PARAMETER = "_source_spacing_zyx"
+
+
+def predict_full_precision(predict: Callable[..., Any], tensor: Any, device_type: str) -> Any:
+    """Disable inherited AMP for network patches; retain upstream tiling/transforms.
+
+    The local GTX 1650 Ti runtime produced nonfinite probabilities under CUDA
+    autocast on a previously working synthetic fixture. Explicit float32 patch
+    execution passed the same fixture on CPU and CUDA. Never repair NaN outputs.
+    """
+    import torch
+
+    with torch.autocast(device_type, enabled=False):
+        return predict(tensor.float())
 
 
 def file_sha256(path: Path) -> str:
@@ -54,8 +69,15 @@ class NNUNetAdapter:
         self.manifest_sha256 = manifest_sha256
         self._factory = predictor_factory  # Explicit synthetic injection for unit tests only.
         self._predictor = None
+        self._progress: ProgressCallback | None = None
+
+    def set_progress_callback(self, callback: ProgressCallback | None) -> None:
+        """Attach only for the current serialized inference job, then clear it."""
+        self._progress = callback
 
     def load(self, *, weight_path: Path | None, device: str, configuration: dict[str, Any]) -> None:
+        if configuration.get("inference_precision", "float32") != "float32":
+            raise ValueError("This local runtime requires float32 network inference")
         manifest = verify_model_artifact(self.artifact_root, self.manifest_sha256)
         if weight_path is None or device not in {"cpu", "cuda"}:
             raise ValueError("A verified local checkpoint and supported device are required")
@@ -81,7 +103,30 @@ class NNUNetAdapter:
 
             if device == "cuda" and not torch.cuda.is_available():
                 raise ValueError("CUDA is unavailable")
-            factory, selected_device = nnUNetPredictor, torch.device(device)
+            owner = self
+
+            class ReportingPredictor(nnUNetPredictor):
+                # These hooks are verified against the pinned official source revision.
+                def _internal_get_sliding_window_slicers(self, image_size):
+                    slicers = super()._internal_get_sliding_window_slicers(image_size)
+                    self._done_tiles = 0
+                    self._total_tiles = len(slicers)
+                    if owner._progress:
+                        owner._progress("PREDICTING", 0, self._total_tiles)
+                    return slicers
+
+                def _internal_maybe_mirror_and_predict(self, x):
+                    value = predict_full_precision(
+                        super()._internal_maybe_mirror_and_predict, x, self.device.type,
+                    )
+                    if owner._progress and self.device.type == "cuda":
+                        torch.cuda.synchronize(self.device)
+                    self._done_tiles += 1
+                    if owner._progress:
+                        owner._progress("PREDICTING", self._done_tiles, self._total_tiles)
+                    return value
+
+            factory, selected_device = ReportingPredictor, torch.device(device)
         else:
             factory, selected_device = self._factory, device
         predictor = factory(tile_step_size=0.5, use_gaussian=True, use_mirroring=True,
@@ -106,10 +151,14 @@ class NNUNetAdapter:
         values = np.asarray(volume_zyx, dtype=np.float32)
         if values.ndim != 3 or not np.isfinite(values).all():
             raise ValueError("A finite HU volume in ZYX order is required")
+        if self._progress:
+            self._progress("PREPROCESSING", None, None)
         segmentation, probabilities = self._predictor.predict_single_npy_array(
             values[np.newaxis], {"spacing": spacing.tolist()}, save_or_return_probabilities=True,
         )
         scores = np.asarray(probabilities, dtype=np.float32)
+        if self._progress:
+            self._progress("RESTORING_GEOMETRY", None, None)
         if (np.asarray(segmentation).shape != values.shape or scores.shape != (2, *values.shape)
                 or not np.isfinite(scores).all() or np.any(scores < 0) or np.any(scores > 1)
                 or not np.allclose(scores.sum(axis=0), 1, atol=1e-3)):

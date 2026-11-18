@@ -50,6 +50,7 @@ def registry_from_config(config_path: Path) -> ModelRegistry:
                             "acquisition_domain": "Source non-contrast cardiac CT research cohort"},
         preprocessing={},
         configuration={"nnunet_source_commit": PINNED_COMMIT, "fold": 0,
+                       "inference_precision": "float32", "cuda_autocast": False,
                        "checkpoint": "checkpoint_final.pth", "configuration": "2d",
                        "artifact_manifest_sha256": manifest_sha256,
                        "normalization": normalization, "full_volume_reference_eligible": False},

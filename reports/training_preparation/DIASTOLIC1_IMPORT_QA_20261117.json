@@ -1,0 +1,28 @@
+{
+  "http_status": 200,
+  "uploaded_files": 188,
+  "valid_files": 188,
+  "rejected_files": 0,
+  "valid_series": 1,
+  "dimensions_xyz": [
+    512,
+    512,
+    188
+  ],
+  "spacing_xyz_mm": [
+    0.48828125,
+    0.48828125,
+    0.6999999999999886
+  ],
+  "geometry_status": "VALIDATED_BY_PHASE1",
+  "hu_status": "RESCALE_APPLIED_ONCE_BY_PHASE1",
+  "source_HU_and_position_spot_checks_passed": 3,
+  "slice_png_dimensions": [
+    512,
+    512
+  ],
+  "source_hash_size_mtime_unchanged": true,
+  "import_and_verification_seconds": 13.034,
+  "AI_segmentation_run": false,
+  "clinical_validation": "NOT_PERFORMED"
+}

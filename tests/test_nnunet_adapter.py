@@ -6,7 +6,12 @@ import numpy as np
 import pytest
 
 from cardiofat.inference.local_model import available_devices, registry_from_config
-from cardiofat.inference.nnunet import SPACING_PARAMETER, NNUNetAdapter, file_sha256
+from cardiofat.inference.nnunet import (
+    SPACING_PARAMETER,
+    NNUNetAdapter,
+    file_sha256,
+    predict_full_precision,
+)
 from cardiofat.inference.pipeline import InferenceRequest, run_inference
 from cardiofat.inference.preprocessing import PatchConfig
 from cardiofat.inference.registry import ModelRegistryError
@@ -25,6 +30,38 @@ class Predictor:
         self.seen = (values.copy(), properties)
         foreground = (values[0] > 0).astype(np.float32)
         return foreground, np.stack((1 - foreground, foreground))
+
+
+def test_network_forward_disables_inherited_autocast():
+    import torch
+
+    seen = []
+
+    def forward(tensor):
+        seen.append((tensor.dtype, torch.is_autocast_enabled("cpu")))
+        return tensor @ tensor
+
+    with torch.autocast("cpu", dtype=torch.bfloat16):
+        result = predict_full_precision(forward, torch.ones((2, 2), dtype=torch.float16), "cpu")
+        assert torch.is_autocast_enabled("cpu")
+    assert seen == [(torch.float32, False)]
+    assert result.dtype == torch.float32
+    assert torch.isfinite(result).all()
+
+
+def test_local_model_records_float32_precision(artifact):
+    _, _, _, config = artifact
+    metadata = registry_from_config(config).get_metadata("cardiofat-eat-pilot20")
+    assert metadata.configuration["inference_precision"] == "float32"
+    assert metadata.configuration["cuda_autocast"] is False
+
+
+def test_unverified_precision_is_rejected(artifact):
+    root, checkpoint, checksum, _ = artifact
+    with pytest.raises(ValueError, match="float32"):
+        NNUNetAdapter(root, checksum, predictor_factory=Predictor).load(
+            weight_path=checkpoint, device="cpu", configuration={"inference_precision": "float16"},
+        )
 
 
 @pytest.fixture

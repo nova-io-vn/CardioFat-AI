@@ -1,5 +1,31 @@
 # DATASET DOCUMENTATION — CardioFat AI
 
+## Additional authorized import check: Diastolic1 (2026-11-17)
+
+The user requested inspection of `datasets/archive/Diastolic1`. Read-only source
+inspection found **188 files**, 99,193,414 bytes, all readable single-frame CT
+DICOM; one valid Study/Series group, no duplicate SOP instances and no findings
+from the existing geometry validator. Dimensions: 512×512×188. Imported XYZ
+spacing: 0.48828125×0.48828125×approximately 0.7 mm, derived by the existing
+physical-position pipeline. Transfer syntax: Explicit VR Little Endian; 16 bits
+allocated, 12 stored, unsigned MONOCHROME2; slope 1 and intercept −1024 in all
+188 headers inspected.
+
+The original application rejected this series because 49,283,072 voxels exceeded
+its 25,000,000-voxel resource budget. After a bounded increase to 67,108,864,
+actual local API import accepted all 188 instances. Source pixel-to-HU and
+physical-position checks passed at three sampled slices; the viewer endpoint
+returned a 512×512 display PNG. SHA-256, byte sizes and modification timestamps
+of all source files were unchanged. Only ordinary local derived application
+storage was created; no originals were rewritten or exported externally.
+
+This is an additional folder inspection, not a revision of the earlier Visual
+Lab inventory. No annotations, labels or patient grouping were accepted for
+training. The folder name does not verify acquisition phase, EAT suitability,
+clinical image quality, dataset license or model generalization. AI inference,
+reference-mask correspondence and clinical validation were not performed.
+Evidence: reports/training_preparation/DIASTOLIC1_IMPORT_QA_20261117.json.
+
 **Document path:** `docs/data/DATASET_DOCUMENTATION.md`  
 **Project:** CardioFat AI  
 **Document type:** Dataset Documentation  

@@ -1,0 +1,24 @@
+{
+  "synthetic_only": true,
+  "case_count": 2,
+  "series_count": 3,
+  "ct_and_mask_png_dimensions": [
+    160,
+    160
+  ],
+  "source_probe_hu": 35.0,
+  "spacing_xyz_mm": [
+    0.8,
+    1.1,
+    2.5
+  ],
+  "scene_coordinate_system": "LPS",
+  "scene_planes": 3,
+  "scene_mesh_faces": 57004,
+  "original_grid_volume_unchanged": true,
+  "source_files_sha256_unchanged": true,
+  "html_structure": "PASSED",
+  "interactive_browser_visual_qa": "BLOCKED_URL_POLICY_CHECK",
+  "live_application_updated_assets": "PASSED_ON_127.0.0.1_8879",
+  "final_html_structure_and_unique_ids": "PASSED"
+}
