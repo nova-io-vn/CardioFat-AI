@@ -3,6 +3,7 @@
 import io
 import json
 import threading
+from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
@@ -14,6 +15,53 @@ def test_missing_runtime_is_actionable(monkeypatch, capsys):
     monkeypatch.setattr(launcher.importlib.util, "find_spec", lambda name: None)
     assert launcher.main(["--check"]) == 1
     assert "requirements.txt" in capsys.readouterr().out
+
+
+def test_setup_check_includes_inference_runtime(monkeypatch, capsys):
+    monkeypatch.setattr(launcher.importlib.util, "find_spec",
+                        lambda name: None if name == "nnunetv2" else object())
+    assert launcher.main(["--check"]) == 0
+    assert launcher.main(["--check-setup"]) == 1
+    assert "nnunetv2" in capsys.readouterr().out
+
+
+def test_downloaded_model_uses_local_bundle_and_cleans_up(monkeypatch, tmp_path):
+    monkeypatch.setattr(launcher, "ROOT", tmp_path)
+    monkeypatch.delenv(launcher.MODEL_CONFIG_ENV, raising=False)
+    bundle = tmp_path / launcher.INFERENCE_BUNDLE
+    for name in ("MODEL_ARTIFACT_MANIFEST.json", "model/plans.json", "model/dataset.json",
+                 "model/fold_0/checkpoint_final.pth"):
+        file = bundle / name
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.touch()
+    template = bundle / "model_config.example.json"
+    original = {"artifact_root": "old-path", "model_variant": "dataset503-finetune20"}
+    template.write_text(json.dumps(original), encoding="utf-8")
+
+    with launcher.downloaded_model_config():
+        config_path = Path(launcher.os.environ[launcher.MODEL_CONFIG_ENV])
+        active = json.loads(config_path.read_text(encoding="utf-8"))
+        assert active == {**original, "artifact_root": str(bundle.resolve())}
+    assert launcher.MODEL_CONFIG_ENV not in launcher.os.environ
+    assert not config_path.exists()
+    assert json.loads(template.read_text(encoding="utf-8")) == original
+
+
+def test_manual_model_config_takes_priority(monkeypatch, tmp_path):
+    monkeypatch.setattr(launcher, "ROOT", tmp_path)
+    (tmp_path / launcher.INFERENCE_BUNDLE).mkdir(parents=True)
+    monkeypatch.setenv(launcher.MODEL_CONFIG_ENV, "explicit.json")
+    with launcher.downloaded_model_config():
+        assert launcher.os.environ[launcher.MODEL_CONFIG_ENV] == "explicit.json"
+
+
+def test_incomplete_model_bundle_allows_viewer(monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(launcher, "ROOT", tmp_path)
+    monkeypatch.delenv(launcher.MODEL_CONFIG_ENV, raising=False)
+    (tmp_path / launcher.INFERENCE_BUNDLE).mkdir(parents=True)
+    with launcher.downloaded_model_config():
+        assert launcher.MODEL_CONFIG_ENV not in launcher.os.environ
+    assert "Incomplete Dataset503" in capsys.readouterr().out
 
 
 def test_existing_server_opens_without_starting_another(monkeypatch):

@@ -5,13 +5,17 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
+import os
 import socket
 import sys
+import tempfile
 import threading
 import time
 import urllib.error
 import urllib.request
 import webbrowser
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -20,6 +24,40 @@ REQUIRED_MODULES = {
     "SimpleITK": "SimpleITK", "pydicom": "pydicom", "scipy": "scipy",
     "PIL": "Pillow", "skimage": "scikit-image", "multipart": "python-multipart",
 }
+INFERENCE_MODULES = {name: name for name in ("torch", "torchvision", "nnunetv2", "timm")}
+MODEL_CONFIG_ENV = "CARDIOFAT_MODEL_CONFIG"
+INFERENCE_BUNDLE = Path("private-assets/Models/Dataset503/Inference")
+
+
+@contextmanager
+def downloaded_model_config() -> Iterator[None]:
+    """Register a local Dataset503 bundle for this launch unless explicitly configured."""
+    bundle = ROOT / INFERENCE_BUNDLE
+    if os.environ.get(MODEL_CONFIG_ENV) or not bundle.is_dir():
+        yield
+        return
+
+    required = (
+        "MODEL_ARTIFACT_MANIFEST.json", "model_config.example.json",
+        "model/plans.json", "model/dataset.json", "model/fold_0/checkpoint_final.pth",
+    )
+    if not all((bundle / name).is_file() for name in required):
+        print(f"Incomplete Dataset503 bundle in {INFERENCE_BUNDLE.as_posix()}. "
+              "Copy the entire Inference folder for AI segmentation.", flush=True)
+        yield
+        return
+
+    config = json.loads((bundle / "model_config.example.json").read_text(encoding="utf-8-sig"))
+    config["artifact_root"] = str(bundle.resolve())
+    with tempfile.TemporaryDirectory(prefix="cardiofat-launcher-") as temporary:
+        path = Path(temporary) / "model_config.json"
+        path.write_text(json.dumps(config), encoding="utf-8")
+        os.environ[MODEL_CONFIG_ENV] = str(path)
+        try:
+            print("Using the local Dataset503 bundle.", flush=True)
+            yield
+        finally:
+            os.environ.pop(MODEL_CONFIG_ENV, None)
 
 
 def health_ready(url: str) -> bool:
@@ -60,11 +98,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--port", type=int, default=8879)
     parser.add_argument("--no-browser", action="store_true")
     parser.add_argument("--check", action="store_true", help="Check runtime without starting")
+    parser.add_argument("--check-setup", action="store_true",
+                        help="Check application and inference dependencies without starting")
     args = parser.parse_args(argv)
     if not 1 <= args.port <= 65535:
         parser.error("--port must be between 1 and 65535")
     print(f"Python: {sys.executable}", flush=True)
-    missing = [package for module, package in REQUIRED_MODULES.items()
+    modules = REQUIRED_MODULES | INFERENCE_MODULES if args.check_setup else REQUIRED_MODULES
+    missing = [package for module, package in modules.items()
                if importlib.util.find_spec(module) is None]
     if missing:
         print("Missing application packages: " + ", ".join(missing))
@@ -72,6 +113,9 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     if args.check:
         print("Application dependencies found. AI runtime is optional and checked by the model loader.")
+        return 0
+    if args.check_setup:
+        print("Application and inference dependencies found.")
         return 0
     url = f"http://127.0.0.1:{args.port}"
     if port_in_use(args.port):
@@ -91,8 +135,12 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Opening CardioFat AI at {url}; keep this terminal open. Ctrl+C stops the server.",
           flush=True)
     try:
-        uvicorn.run("backend.app.main:app", host="127.0.0.1", port=args.port,
-                    app_dir=str(ROOT), access_log=False)
+        with downloaded_model_config():
+            uvicorn.run("backend.app.main:app", host="127.0.0.1", port=args.port,
+                        app_dir=str(ROOT), access_log=False)
+    except (OSError, ValueError) as exc:
+        print(f"CardioFat AI could not start: {exc}")
+        return 1
     finally:
         stopped.set()
     return 0

@@ -2,51 +2,38 @@
 
 CardioFat AI is a local research application for segmenting and measuring epicardial adipose tissue (EAT) in cardiac CT. It imports DICOM, runs a registered 2D nnU-Net checkpoint, and displays the predicted mask in 2D and 3D. A reviewer can compare the prediction with the original CT, edit a copy, recalculate the volume, and export the result. Clinical accuracy and agreement with complete manual volume measurements remain to be established.
 
-## Windows setup
+## Quick start on Windows
 
-Use 64-bit Python 3.12, Git, PowerShell, and a current browser. Git is required to install the pinned nnU-Net revision. From PowerShell:
+1. Install **64-bit Python 3.12** and **Git**. Make sure Git is on PATH.
+2. Clone the repository, then open its folder in File Explorer.
 
-```powershell
-git clone -b feature/ai https://github.com/nova-io-vn/CardioFat-AI.git
-cd CardioFat-AI
-py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install --upgrade pip
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe run_cardiofat.py --check
+   ```powershell
+   git clone --branch main https://github.com/nova-io-vn/CardioFat-AI.git
+   ```
+
+3. Double-click **`start_cardiofat.bat`**. On first launch it creates `.venv` and installs the dependencies from `requirements.txt`. This step needs an internet connection and can take several minutes. Later launches reuse the existing environment.
+4. The launcher opens `http://127.0.0.1:8879/` when the server is ready. Keep the terminal open while using the app. Press **Ctrl+C** in that terminal to stop it.
+
+### Where to put DICOM and the optional model
+
+Request access to **Dicom-Originals** from the project owner and download it using the Google Drive link they provide. If it is nested under `Data`, download `Dicom-Originals` itself. Extract it if needed. Create `private-assets` in the repository root and place the downloaded folder inside it.
+
+```text
+CardioFat-AI/
+|-- start_cardiofat.bat
+`-- private-assets/                  # ignored by Git
+    |-- Dicom-Originals/
+    |   `-- <case folder>/           # contains the DICOM slices
+    `-- Models/
+        `-- Dataset503/
+            `-- Inference/           # optional bundle supplied separately
 ```
 
-Reuse the existing `.venv` if it already uses Python 3.12. The single `requirements.txt` installs the application, inference adapter, and test tools. It works without the private checkpoint for CT viewing and manual review.
+In the viewer, use **Import DICOM** and select the folder containing the slices for **one case**. Select a series after import. The app opens without a model and supports CT viewing and manual ROI work.
 
-### Optional NVIDIA GPU
+For AI segmentation, download the authorized **Dataset503 Inference bundle** if it is available in Drive, or request it from the project owner. Copy the entire `Inference` folder into `private-assets/Models/Dataset503/` and restart the launcher. It registers this bundle automatically. An explicitly set `CARDIOFAT_MODEL_CONFIG` still takes priority. Keep DICOM and model files outside Git tracking.
 
-On Windows with a compatible NVIDIA GPU and driver, run the command below **before** `pip install -r requirements.txt` on a new environment, or after setup to change an existing environment to the CUDA build. This uses the same PyTorch and torchvision versions as the requirements file.
-
-```powershell
-.\.venv\Scripts\python.exe -m pip install --index-url https://download.pytorch.org/whl/cu130 torch==2.14.1+cu130 torchvision==0.29.1+cu130
-.\.venv\Scripts\python.exe -c "import torch; print(torch.__version__, torch.cuda.is_available())"
-```
-
-Select `CUDA` in the viewer when the check prints `True`. `CPU` is available on a compatible installation. See the [GPU setup and troubleshooting guide](docs/training/GPU_USAGE_GUIDE.md).
-
-## Request access to the data and model bundle
-
-Open the [restricted CardioFat AI bundle on Google Drive](https://drive.google.com/file/d/1OASVSecUIn_vXmZDQsKywNjcuVkIDH9i/view?usp=drive_link). Sign in with the account you will use for the project and choose **Request access** if prompted. The bundle owner must approve your request. After approval, download and extract it outside the Git repository. It contains `Data`, `Models`, and `Reports`. Use approved storage for medical data and avoid syncing it to public or shared repositories.
-
-## Register the model and start the application
-
-The downloaded Dataset503 inference bundle includes a configuration template. Keep the manifest, checkpoint, `plans.json`, and `dataset.json` in their original relative paths. Set the first path below to your extracted bundle folder. The example writes a local registration file beside the template.
-
-```powershell
-$assets = 'D:\CardioFatAI_Drive_Backup'
-$modelRoot = (Resolve-Path (Join-Path $assets 'Models\Dataset503\Inference')).Path
-$config = Get-Content (Join-Path $modelRoot 'model_config.example.json') -Raw | ConvertFrom-Json
-$config.artifact_root = $modelRoot
-$env:CARDIOFAT_MODEL_CONFIG = Join-Path $modelRoot 'model_config.local.json'
-[System.IO.File]::WriteAllText($env:CARDIOFAT_MODEL_CONFIG, ($config | ConvertTo-Json -Depth 10))
-.\start_cardiofat.bat
-```
-
-The launcher opens `http://127.0.0.1:8879`. Keep the terminal open while using the app. `Ctrl+C` stops the server. If a server was already running, stop it and start it again to load the new configuration. For PyCharm, select `.venv\Scripts\python.exe`, set `CARDIOFAT_MODEL_CONFIG` in the run configuration, and run `run_cardiofat.py` from the repository root. See [local storage and backup](docs/data/STORAGE_AND_BACKUP.md) for the model layout and `CARDIOFAT_STORAGE_DIR`.
+For the complete folder layout and troubleshooting, see the [Vietnamese installation and user guide](docs/training/CAI_DAT_VA_SU_DUNG.md). See the [GPU guide](docs/training/GPU_USAGE_GUIDE.md) to enable CUDA on a compatible NVIDIA system.
 
 ## Use the viewer
 
