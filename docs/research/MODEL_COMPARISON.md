@@ -429,11 +429,11 @@ Cần kiểm tra file thực tế, tài liệu dataset, pixel values, dimensions
 
 ## 7. Recommended development strategy
 
-### 7.1. Phase A — Four-day MVP
+### 7.1. Phase A — Baseline kỹ thuật
 
 **Mục tiêu:** Chứng minh pipeline xử lý CT và định lượng EAT có thể hoạt động trên một case được kiểm tra.
 
-Không nên huấn luyện một mô hình deep learning lớn từ đầu trong 4 ngày khi Ground Truth và quy mô dữ liệu chưa được xác minh.
+Xác minh Ground Truth và quy mô dữ liệu trước khi cân nhắc huấn luyện mô hình deep learning.
 
 Pipeline đề xuất:
 
@@ -529,7 +529,7 @@ Không được gộp các lát cắt của cùng một bệnh nhân vào cả t
 
 | Criterion | HU + ROI | 2D/2.5D | 3D U-Net | 3D U-Net++ |
 |---|---|---|---|---|
-| Four-day MVP | High suitability | Conditional | Low suitability | Low suitability |
+| Initial technical baseline | High suitability | Conditional | Low suitability | Low suitability |
 | Need verified labels | ROI required | Yes | Yes | Yes |
 | 3D consistency | Depends on ROI | Limited | Strong potential | Strong potential |
 | Compute demand | Low | Low–Medium | High | High |
@@ -541,7 +541,7 @@ Không được gộp các lát cắt của cùng một bệnh nhân vào cả t
 
 ### 8.1. Conditional recommendation
 
-**For the four-day MVP:**
+**For the initial technical baseline:**
 
 Ưu tiên HU + anatomical ROI + manual review.
 
