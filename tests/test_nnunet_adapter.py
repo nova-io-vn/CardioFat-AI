@@ -56,6 +56,21 @@ def test_local_model_records_float32_precision(artifact):
     assert metadata.configuration["cuda_autocast"] is False
 
 
+def test_fine_tune_registration_has_distinct_experimental_provenance(artifact):
+    _, _, _, config = artifact
+    values = json.loads(config.read_text())
+    values["model_variant"] = "dataset503-finetune20"
+    config.write_text(json.dumps(values))
+    metadata = registry_from_config(config).get_metadata("cardiofat-eat-dataset503")
+    assert metadata.version == "kaggle-v2-20epochs"
+    assert metadata.status.value == "EXPERIMENTAL"
+    assert "Dataset503" in metadata.source
+    values["model_variant"] = "unrecognized"
+    config.write_text(json.dumps(values))
+    with pytest.raises(ValueError, match="Unknown local model variant"):
+        registry_from_config(config)
+
+
 def test_unverified_precision_is_rejected(artifact):
     root, checkpoint, checksum, _ = artifact
     with pytest.raises(ValueError, match="float32"):

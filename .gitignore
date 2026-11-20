@@ -172,3 +172,9 @@ private-manifests/
 
 # Private local model bundle, derived medical data and application database.
 /CardioFatAI_Pilot20_20261107/
+/checkpoint_final/
+
+# Authorized medical screenshots and author-review documents containing them.
+/docs/VAMIM/revision_20261118/anh/
+/docs/VAMIM/revision_20261118/real_image_review/
+/docs/VAMIM/revision_finetune_20261120/
