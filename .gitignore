@@ -175,6 +175,5 @@ private-manifests/
 /checkpoint_final/
 
 # Authorized medical screenshots and author-review documents containing them.
-/docs/VAMIM/revision_20261118/anh/
-/docs/VAMIM/revision_20261118/real_image_review/
-/docs/VAMIM/revision_finetune_20261120/
+/docs/VAMIM/
+/private-assets/
