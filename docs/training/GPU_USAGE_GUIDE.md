@@ -4,11 +4,11 @@ CardioFat AI dùng nnU-Net với checkpoint được đăng ký cục bộ. GPU 
 
 ## Cài runtime tùy chọn
 
-Chuẩn bị `.venv` Python 3.12 và cài `requirements-app.txt` theo [hướng dẫn chạy cục bộ](LOCAL_APPLICATION_TEST_GUIDE.md). Trên máy NVIDIA tương thích với bộ CUDA của dự án, cài runtime và adapter theo thứ tự:
+Chuẩn bị `.venv` Python 3.12 theo [hướng dẫn chạy cục bộ](LOCAL_APPLICATION_TEST_GUIDE.md). Trên máy NVIDIA có driver tương thích CUDA 13.0, cài bản PyTorch CUDA rồi cài chung các phụ thuộc trong `requirements.txt`:
 
 ```powershell
-.venv\Scripts\python.exe -m pip install -r requirements-gpu.txt
-.venv\Scripts\python.exe -m pip install -r requirements-nnunet.txt
+.venv\Scripts\python.exe -m pip install --index-url https://download.pytorch.org/whl/cu130 torch==2.14.1+cu130 torchvision==0.29.1+cu130
+.venv\Scripts\python.exe -m pip install -r requirements.txt
 .venv\Scripts\python.exe -c "import torch; print(torch.__version__, torch.cuda.is_available())"
 ```
 
