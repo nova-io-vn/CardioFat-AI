@@ -68,7 +68,7 @@ def main(argv: list[str] | None = None) -> int:
                if importlib.util.find_spec(module) is None]
     if missing:
         print("Missing application packages: " + ", ".join(missing))
-        print('Use .venv\\Scripts\\python.exe -m pip install -r requirements-app.txt')
+        print('Use .venv\\Scripts\\python.exe -m pip install -r requirements.txt')
         return 1
     if args.check:
         print("Application dependencies found. AI runtime is optional and checked by the model loader.")

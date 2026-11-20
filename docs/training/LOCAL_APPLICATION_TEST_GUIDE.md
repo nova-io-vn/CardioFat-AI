@@ -24,15 +24,13 @@ If `.venv` is missing, restore it using installed Python 3.12 (not Python 3.13):
 
 ```powershell
 py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements-app.txt
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-The minimal runtime supports the viewer and image-processing backend. For the
-existing authorized local nnU-Net checkpoint, install the optional runtime using
-`requirements-gpu.txt` followed by `requirements-nnunet.txt`, as documented in
-the GPU guide. Installation is a setup step, not performed by the launcher.
-The research-wide `requirements.txt` is preserved. Model files and private model
-configuration must still be present; a working viewer alone does not verify AI.
+The requirements include the application and pinned inference adapter. Install
+the optional CUDA wheels as documented in the GPU guide. The launcher expects
+dependencies to be installed before startup. Register an authorized checkpoint
+before running AI segmentation.
 
 Use [the GPU guide](GPU_USAGE_GUIDE.md) for dependency setup and [the storage guide](../data/STORAGE_AND_BACKUP.md) to register a local model.
 

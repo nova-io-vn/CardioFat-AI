@@ -13,7 +13,7 @@ import run_cardiofat as launcher
 def test_missing_runtime_is_actionable(monkeypatch, capsys):
     monkeypatch.setattr(launcher.importlib.util, "find_spec", lambda name: None)
     assert launcher.main(["--check"]) == 1
-    assert "requirements-app.txt" in capsys.readouterr().out
+    assert "requirements.txt" in capsys.readouterr().out
 
 
 def test_existing_server_opens_without_starting_another(monkeypatch):

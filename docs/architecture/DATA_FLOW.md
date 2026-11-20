@@ -1154,7 +1154,7 @@ Supersedes earlier NOT_RUN/RUNNING preparation states: EXP-NNUNET2DPILOT-2026110
 
 The local nnU-Net adapter consumes HU ZYX once, passes backend-derived ZYX spacing to the official predictor, and uses its crop/resample/normalize/inverse transforms. Outer normalization and patching are rejected for this adapter. Output probabilities must match the original array dimensions; the validated mask receives the original LPS physical grid before volume measurement. Full manifest and checkpoint hashes are verified before trusted checkpoint deserialization. No weight download occurs.
 
-Windows uses the pinned official nnU-Net revision in requirements-nnunet.txt. PyTorch 2.15.0+cpu was preserved; timm changed from 1.0.31 to 1.0.22 to satisfy dynamic-network-architectures. pip check passed. Checkpoint and registration remain outside Git. The backend reads CARDIOFAT_MODEL_CONFIG or its local storage model_config.json. Web allows explicitly runnable EXPERIMENTAL entries while retaining review warnings. Original data and prior predictions are preserved.
+The pinned official nnU-Net revision is maintained in `requirements.txt`. Checkpoints and registration remain outside Git. The backend reads `CARDIOFAT_MODEL_CONFIG` or its local storage `model_config.json`. The Web viewer can run registered experimental entries and displays their review status.
 
 Evidence: reports/training_preparation/PILOT20_TRAINING_AND_INTEGRATION_REPORT.md. Clinical status remains NOT_VALIDATED.
 

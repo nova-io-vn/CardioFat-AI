@@ -1,6 +1,0 @@
-# Optional Windows CUDA runtime verified on GTX 1650 Ti (sm_75), driver 581.57.
-# Install separately: python -m pip install -r requirements-gpu.txt
-# No model weights, CUDA Toolkit or driver installation is performed here.
---index-url https://download.pytorch.org/whl/cu130
-torch==2.14.1+cu130
-torchvision==0.29.1+cu130
