@@ -38,12 +38,22 @@ def registry_from_config(config_path: Path) -> ModelRegistry:
         raise ValueError("The frozen final checkpoint from fold 0 is required")
     plans = json.loads((checkpoint.parent.parent / "plans.json").read_text())
     normalization = plans.get("foreground_intensity_properties_per_channel", {})
+    variant = config.get("model_variant", "pilot20")
+    if variant == "pilot20":
+        model_id, name, version = "cardiofat-eat-pilot20", "CardioFat EAT Pilot", "20epochs-20261107"
+        source = "Owner-trained EXP-NNUNET2DPILOT-20261107-001; Visual Lab Cardiac Fat Database"
+    elif variant == "dataset503-finetune20":
+        model_id = "cardiofat-eat-dataset503"
+        name, version = "CardioFat EAT Dataset503 Fine-tune", "kaggle-v2-20epochs"
+        source = "Owner-trained Dataset503, Kaggle Version 2; Visual Lab derivatives and reviewed masks"
+    else:
+        raise ValueError("Unknown local model variant")
     record = ModelMetadata(
-        model_id="cardiofat-eat-pilot20", name="CardioFat EAT Pilot (EXPERIMENTAL)",
-        version="20epochs-20261107", architecture="nnU-Net 2D PlainConvUNet",
+        model_id=model_id, name=f"{name} (EXPERIMENTAL)",
+        version=version, architecture="nnU-Net 2D PlainConvUNet",
         output_labels=(0, 1), target_label=1, status=ModelStatus.EXPERIMENTAL,
         weight_path=checkpoint.relative_to(root).as_posix(), weight_sha256=file_sha256(checkpoint),
-        source="Owner-trained EXP-NNUNET2DPILOT-20261107-001; Visual Lab Cardiac Fat Database",
+        source=source,
         license="Architecture Apache-2.0; dataset attribution required; redistribution terms require review",
         supported_devices=available_devices(),
         input_requirements={"preprocessing_owner": "adapter", "array_order": "ZYX", "input_units": "HU",
